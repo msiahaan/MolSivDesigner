@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>{{ project.project_name }} - Process Datasheet</title>
+<style>
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 9.5pt;
+    color: #1e293b;
+    margin: 18px;
+  }
+  .header-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 14px;
+    border: 2px solid #0f172a;
+  }
+  .header-table td {
+    padding: 6px 10px;
+    border: 1px solid #cbd5e1;
+  }
+  .title-cell {
+    background-color: #0f172a;
+    color: #ffffff;
+    font-size: 13pt;
+    font-weight: bold;
+  }
+  .section-title {
+    background-color: #1e3a8a;
+    color: #ffffff;
+    font-weight: bold;
+    font-size: 10pt;
+    padding: 5px 10px;
+    margin-top: 12px;
+    margin-bottom: 4px;
+  }
+  table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 8px;
+  }
+  table.data-table th, table.data-table td {
+    border: 1px solid #cbd5e1;
+    padding: 4px 8px;
+    text-align: left;
+  }
+  table.data-table th {
+    background-color: #f1f5f9;
+    font-weight: 600;
+  }
+  .val {
+    text-align: right !important;
+    font-family: "Consolas", monospace;
+    font-weight: 600;
+  }
+  .alert-box {
+    border: 1px solid #cbd5e1;
+    padding: 6px 10px;
+    margin-bottom: 5px;
+    background-color: #f8fafc;
+  }
+  .sev-ERROR { color: #b91c1c; font-weight: bold; }
+  .sev-WARNING { color: #b45309; font-weight: bold; }
+  .sev-INFO { color: #1d4ed8; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<table class="header-table">
+  <tr>
+    <td class="title-cell" colspan="2">MOLECULAR SIEVE DEHYDRATION UNIT — PROCESS SIZING DATASHEET</td>
+    <td><b>Unit System:</b> {{ unit_label }}</td>
+    <td><b>Date:</b> {{ timestamp }}</td>
+  </tr>
+  <tr>
+    <td><b>Project / Case:</b> {{ project.project_name }}</td>
+    <td><b>Prepared By:</b> {{ project.engineer_name }}</td>
+    <td><b>Adsorbent:</b> {{ sieve.label }}</td>
+    <td><b>Configuration:</b> {{ project.total_beds }} Beds ({{ project.online_beds }} Online / {{ project.total_beds - project.online_beds }} Regen)</td>
+  </tr>
+</table>
+
+<div class="section-title">1. FEED GAS OPERATING CONDITIONS &amp; WATER SPECIFICATION</div>
+<table class="data-table">
+  <tr>
+    <th>Parameter</th>
+    <th class="val">Metric Engineering</th>
+    <th class="val">US Field Units</th>
+    <th>Notes / Basis</th>
+  </tr>
+  <tr>
+    <td>Feed Gas Pressure</td>
+    <td class="val">{{ "%.2f"|format(project.feed_pressure_barg) }} bar(g)</td>
+    <td class="val">{{ "%.1f"|format(feed_p_psig) }} psig</td>
+    <td>Operating adsorption pressure</td>
+  </tr>
+  <tr>
+    <td>Feed Gas Temperature</td>
+    <td class="val">{{ "%.1f"|format(project.feed_temperature_c) }} &deg;C</td>
+    <td class="val">{{ "%.1f"|format(feed_t_f) }} &deg;F</td>
+    <td>C<sub>T</sub> capacity factor = {{ "%.3f"|format(res.sizing.ct_temp_factor) }}</td>
+  </tr>
+  <tr>
+    <td>Feed Gas Flowrate (ISO Std / US Field)</td>
+    <td class="val">{{ "{:,.1f}".format(res.thermo.std_flow_sm3_h) }} Sm&sup3;/h</td>
+    <td class="val">{{ "%.2f"|format(res.thermo.field_flow_mmscfd) }} MMSCFD</td>
+    <td>Mass flow: {{ "{:,.1f}".format(res.thermo.mass_flow_kg_h) }} kg/h ({{ "{:,.0f}".format(mass_flow_lb_h) }} lb/hr)</td>
+  </tr>
+  <tr>
+    <td>Inlet Water Content ({{ "Saturated" if project.assume_water_saturated else "Manual Input" }})</td>
+    <td class="val">{{ "%.1f"|format(res.thermo.inlet_water_mg_sm3) }} mg/Sm&sup3; ({{ "%.1f"|format(res.thermo.inlet_water_ppmv) }} ppmv)</td>
+    <td class="val">{{ "%.2f"|format(res.thermo.inlet_water_lb_mmscf) }} lb/MMscf</td>
+    <td>Relative Saturation: {{ "%.1f"|format(res.thermo.relative_saturation_pct) }}% (C<sub>SS</sub> = {{ "%.3f"|format(res.sizing.css_sat_factor) }})</td>
+  </tr>
+  <tr>
+    <td>Product / Downstream Water Specification</td>
+    <td class="val">{{ "%.3g"|format(res.thermo.product_water_ppmv) }} ppmv ({{ "%.3g"|format(res.thermo.product_water_mg_sm3) }} mg/Sm&sup3;)</td>
+    <td class="val">{{ "%.4g"|format(res.thermo.product_water_lb_mmscf) }} lb/MMscf</td>
+    <td>Water Removed: {{ "%.2f"|format(res.sizing.water_removed_kg_h) }} kg/h ({{ "%.2f"|format(res.sizing.water_removed_lb_h) }} lb/hr)</td>
+  </tr>
+  <tr>
+    <td>Mixture MW / Specific Gravity / Z-Factor</td>
+    <td class="val">{{ "%.2f"|format(res.thermo.mw_mix) }} kg/kmol</td>
+    <td class="val">SG = {{ "%.4f"|format(res.thermo.sg_mix) }}</td>
+    <td>Z = {{ "%.4f"|format(res.thermo.z_factor) }} | &rho; = {{ "%.2f"|format(res.thermo.density_kg_m3) }} kg/m&sup3; | &mu; = {{ "%.4f"|format(res.thermo.viscosity_cp) }} cP</td>
+  </tr>
+</table>
+
+<div class="section-title">2. ADSORPTION BED SIZING &amp; HYDRAULICS (FIXED INTERNAL DIAMETER D<sub>i</sub>)</div>
+<table class="data-table">
+  <tr>
+    <th>Parameter</th>
+    <th class="val">Metric Engineering</th>
+    <th class="val">US Field Units</th>
+    <th>Design Criteria / Status</th>
+  </tr>
+  <tr>
+    <td>Internal Vessel Diameter (D<sub>i</sub>)</td>
+    <td class="val">{{ "%.0f"|format(project.vessel_id_mm) }} mm ({{ "%.2f"|format(res.sizing.vessel_id_m) }} m)</td>
+    <td class="val">{{ "%.2f"|format(vessel_id_ft) }} ft ({{ "%.1f"|format(vessel_id_in) }} in)</td>
+    <td>Min Recommended D<sub>min</sub> = {{ "%.0f"|format(res.hydraulics.min_vessel_id_mm) }} mm ({{ "%.2f"|format(res.hydraulics.min_vessel_id_ft) }} ft)</td>
+  </tr>
+  <tr>
+    <td>Effective Equilibrium Water Capacity</td>
+    <td class="val">{{ "%.2f"|format(res.sizing.effective_capacity_wt_frac * 100) }} wt%</td>
+    <td class="val">{{ "%.2f"|format(res.sizing.effective_capacity_wt_frac * 100) }} lb/100 lb</td>
+    <td>Fresh: {{ "%.1f"|format(res.sizing.fresh_capacity_wt_frac * 100) }}% &times; Aging ({{ "%.2f"|format(res.sizing.aging_factor) }}) &times; C<sub>T</sub> &times; C<sub>SS</sub> &times; f<sub>coads</sub></td>
+  </tr>
+  <tr>
+    <td>Equilibrium Zone (EZ) Height &amp; Sieve Mass</td>
+    <td class="val">{{ "%.2f"|format(res.sizing.ez_height_m) }} m ({{ "{:,.0f}".format(res.sizing.sieve_mass_ez_kg) }} kg)</td>
+    <td class="val">{{ "%.2f"|format(ez_height_ft) }} ft ({{ "{:,.0f}".format(sieve_ez_lb) }} lb)</td>
+    <td>Water Load / Bed = {{ "%.1f"|format(res.sizing.water_load_per_bed_kg) }} kg ({{ "%.1f"|format(res.sizing.water_load_per_bed_lb) }} lb) per {{ "%.1f"|format(project.adsorption_time_hr) }} hr</td>
+  </tr>
+  <tr>
+    <td>Mass Transfer Zone (MTZ) Height &amp; Sieve Mass</td>
+    <td class="val">{{ "%.2f"|format(res.sizing.mtz_height_m) }} m ({{ "{:,.0f}".format(res.sizing.sieve_mass_mtz_kg) }} kg)</td>
+    <td class="val">{{ "%.2f"|format(mtz_height_ft) }} ft ({{ "{:,.0f}".format(sieve_mtz_lb) }} lb)</td>
+    <td>GPSA Eq. 20-16 (f<sub>spec</sub> = {{ "%.2f"|format(res.sizing.mtz_spec_factor) }}, f<sub>coads</sub> = {{ "%.2f"|format(res.sizing.mtz_coads_factor) }})</td>
+  </tr>
+  <tr>
+    <td><b>Total Active Sieve Bed Height (L<sub>bed</sub>) &amp; Mass / Bed</b></td>
+    <td class="val"><b>{{ "%.2f"|format(res.sizing.total_bed_height_m) }} m ({{ "{:,.0f}".format(res.sizing.total_sieve_per_bed_kg) }} kg)</b></td>
+    <td class="val"><b>{{ "%.2f"|format(total_bed_ft) }} ft ({{ "{:,.0f}".format(total_sieve_bed_lb) }} lb)</b></td>
+    <td><b>Bed L/D = {{ "%.2f"|format(res.sizing.ld_ratio) }}</b> | All {{ project.total_beds }} Vessels: {{ "{:,.0f}".format(res.sizing.total_sieve_all_beds_kg) }} kg</td>
+  </tr>
+  <tr>
+    <td>Estimated Vessel Tangent-to-Tangent Height (L<sub>T-T</sub>)</td>
+    <td class="val">{{ "%.2f"|format(res.sizing.tangent_to_tangent_m) }} m</td>
+    <td class="val">{{ "%.2f"|format(tt_height_ft) }} ft</td>
+    <td>Includes {{ "%.2f"|format(res.sizing.support_balls_height_m) }} m support balls + {{ "%.2f"|format(res.sizing.freeboard_height_m) }} m freeboard</td>
+  </tr>
+  <tr>
+    <td>Superficial Gas Velocity (v<sub>s</sub>)</td>
+    <td class="val">{{ "%.2f"|format(res.hydraulics.superficial_velocity_m_min) }} m/min</td>
+    <td class="val">{{ "%.2f"|format(res.hydraulics.superficial_velocity_ft_min) }} ft/min</td>
+    <td>{{ "%.1f"|format(res.hydraulics.velocity_utilization_pct) }}% of V<sub>max</sub> ({{ "%.2f"|format(res.hydraulics.max_velocity_m_min) }} m/min)</td>
+  </tr>
+  <tr>
+    <td>Clean Bed Pressure Drop (&Delta;P<sub>bed</sub> &amp; &Delta;P/L)</td>
+    <td class="val">{{ "%.3f"|format(res.hydraulics.total_bed_dp_bar) }} bar ({{ "%.2f"|format(res.hydraulics.dp_per_m_kpa) }} kPa/m)</td>
+    <td class="val">{{ "%.2f"|format(res.hydraulics.total_bed_dp_psi) }} psi ({{ "%.3f"|format(res.hydraulics.dp_per_ft_psi) }} psi/ft)</td>
+    <td>GPSA Ergun limit: 7.53 kPa/m (0.333 psi/ft) | Fouled &Delta;P: {{ "%.2f"|format(res.hydraulics.fouled_bed_dp_bar) }} bar</td>
+  </tr>
+</table>
+
+<div class="section-title">3. THERMAL REGENERATION &amp; COOLING SUMMARY</div>
+<table class="data-table">
+  <tr>
+    <th>Parameter</th>
+    <th class="val">Metric Engineering</th>
+    <th class="val">US Field Units</th>
+    <th>Notes / Breakdown</th>
+  </tr>
+  <tr>
+    <td>Regeneration Pressure &amp; Hot Gas Inlet Temp</td>
+    <td class="val">{{ "%.1f"|format(res.regen.regen_pressure_barg) }} bar(g) @ {{ "%.0f"|format(res.regen.regen_inlet_temp_c) }} &deg;C</td>
+    <td class="val">{{ "%.1f"|format(regen_p_psig) }} psig @ {{ "%.0f"|format(regen_t_f) }} &deg;F</td>
+    <td>Min Recommended Regen Temp for Spec: {{ "%.0f"|format(res.regen.min_required_regen_temp_c) }} &deg;C</td>
+  </tr>
+  <tr>
+    <td>Sub-Cycle Timing (Total Window = {{ "%.1f"|format(res.regen.total_regen_window_hr) }} hr)</td>
+    <td class="val" colspan="2">Heat: {{ "%.2f"|format(res.regen.heating_time_hr) }} hr | Cool: {{ "%.2f"|format(res.regen.cooling_time_hr) }} hr | Depress/Repress: {{ "%.2f"|format(res.regen.depress_time_hr + res.regen.repress_time_hr) }} hr</td>
+    <td>Wall Thickness: {{ "%.1f"|format(res.regen.wall_thickness_mm) }} mm | Steel Mass: {{ "{:,.0f}".format(res.regen.vessel_steel_mass_kg) }} kg</td>
+  </tr>
+  <tr>
+    <td>Heat Duty Breakdown (Q<sub>w</sub> / Q<sub>sieve</sub> / Q<sub>steel</sub>)</td>
+    <td class="val">{{ "{:,.0f}".format(res.regen.q_water_kj / 1000.0) }} / {{ "{:,.0f}".format(res.regen.q_sieve_kj / 1000.0) }} / {{ "{:,.0f}".format(res.regen.q_steel_kj / 1000.0) }} MJ</td>
+    <td class="val">Total Heater: {{ "%.2f"|format(res.regen.q_total_heater_kj / 1055055.85) }} MMBtu</td>
+    <td>Includes 10% heat loss &amp; 2.5&times; Trachsel factor</td>
+  </tr>
+  <tr>
+    <td>Average Regeneration Heater Duty</td>
+    <td class="val">{{ "%.1f"|format(res.regen.heater_duty_kw) }} kW</td>
+    <td class="val">{{ "%.3f"|format(res.regen.heater_duty_mmbtu_hr) }} MMBtu/hr</td>
+    <td>During {{ "%.2f"|format(res.regen.heating_time_hr) }} hr heating phase</td>
+  </tr>
+  <tr>
+    <td>Required Regeneration Gas Flowrate</td>
+    <td class="val">{{ "{:,.0f}".format(res.regen.regen_std_flow_sm3_h) }} Sm&sup3;/h ({{ "{:,.0f}".format(res.regen.regen_mass_flow_kg_h) }} kg/h)</td>
+    <td class="val">{{ "%.2f"|format(res.regen.regen_field_flow_mmscfd) }} MMSCFD</td>
+    <td>{{ "%.1f"|format(res.regen.regen_slipstream_pct) }}% of Feed Gas | Regen &Delta;P/L = {{ "%.3f"|format(res.regen.regen_dp_per_m_kpa) }} kPa/m ({{ "%.4f"|format(res.regen.regen_dp_per_ft_psi) }} psi/ft)</td>
+  </tr>
+</table>
+
+<div class="section-title">4. NORMALIZED FEED GAS COMPOSITION</div>
+<table class="data-table">
+  <tr>
+    <th>Component</th>
+    <th>Formula</th>
+    <th>Family</th>
+    <th class="val">MW (g/mol)</th>
+    <th class="val">Normalized Mole %</th>
+  </tr>
+  {% for comp in active_components %}
+  <tr>
+    <td>{{ comp.name }}{% if comp.is_custom %} (Custom){% endif %}</td>
+    <td>{{ comp.formula }}</td>
+    <td>{{ comp.family }}</td>
+    <td class="val">{{ "%.3f"|format(comp.mw) }}</td>
+    <td class="val">{{ "%.3f"|format(comp.mol_pct) }}%</td>
+  </tr>
+  {% endfor %}
+</table>
+
+{% if res.issues %}
+<div class="section-title">5. ENGINEERING DESIGN ALERTS &amp; VALIDATION CHECKS</div>
+{% for issue in res.issues %}
+<div class="alert-box">
+  <span class="sev-{{ issue.severity }}">[{{ issue.severity }} — {{ issue.category }}] {{ issue.title }}:</span>
+  {{ issue.message }}
+</div>
+{% endfor %}
+{% endif %}
+
+</body>
+</html>

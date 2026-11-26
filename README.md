@@ -1,0 +1,22 @@
+# MolSivDesigner — Molecular Sieve Dehydration Unit Sizing App
+
+A native Python/PySide6 desktop application for sizing and rating fixed-bed molecular sieve gas dehydration units in accordance with **GPSA Engineering Data Book (Chapter 20 — Dehydration)**.
+
+## Key Features
+- **Default Metric Engineering & Bi-Directional US Field Unit Switching**: Starts in Metric Engineering (`bar(g)`, `°C`, `Sm³/h`, `mm`, `mg/Sm³`, `ppmv`) with instant in-place conversion to and from US Field units (`psig`, `°F`, `MMSCFD`, `ft/in`, `lb/MMscf`).
+- **Auto-Saturated vs. Manual Feed Water Content**: Automatically computes saturated feed water content via the **Bukacek correlation** (GPSA Eq. 20-3), **GPSA Fig. 20-5 Gas Gravity Correction ($C_G$)**, **GPSA Sour Gas ($\text{H}_2\text{S} / \text{CO}_2$) Corrections**, and **Real-Gas Poynting/Fugacity VLE** for non-hydrocarbon fractions—or allows manual water content input.
+- **16 Built-in Components + Unlimited User-Added Custom Components**: Add new components from an extended chemical catalog, manual critical properties ($MW, T_c, P_c, \omega, C_p$), or the **Kesler-Lee Auto-Estimator** (from $MW$ and Specific Gravity / Boiling Point), immediately recalculating mixture properties ($MW, SG, Z, \rho_g, \mu_g, C_p$) and saturated water content.
+- **Fixed Vessel Internal Diameter ($D_i$) Rating & Helper**: Computes Equilibrium Zone ($L_{EZ}$), Mass Transfer Zone ($L_{MTZ}$), active bed height ($L_{bed}$), estimated vessel tangent-to-tangent height ($L_{T-T}$), superficial velocity ($v_s$), modified Ergun pressure drop ($\Delta P/L$ and $\Delta P_{bed}$), and minimum recommended diameter ($D_{min}$) with a one-click **Apply $D_{min}$** button.
+- **Thermal Regeneration & Cooling Sizing**: Calculates desorption heat ($Q_w$), molecular sieve sensible heat ($Q_{si}$), ASME steel shell & heads sensible heat ($Q_{st}$), 10% heat loss ($Q_{hl}$), $2.5\times$ Trachsel factor heater duty, required regeneration gas flowrate, and upward channeling check ($\Delta P/L \ge 0.01\text{ psi/ft}$).
+- **Save/Load `.msiv` Project Files & Printable PDF/HTML Process Datasheet Export**.
+
+## Quick Start
+
+```powershell
+.venv\Scripts\python.exe main.py
+```
+
+## Documentation
+
+- **[User Guide & Engineering Manual (USER_GUIDE.md)](USER_GUIDE.md)**: Step-by-step operational walkthrough, molecular sieve selection matrix, worked example (`dehydration_case_1.msiv`), and design alert troubleshooting reference.
+- **[Developer Guide & Technical Architecture Reference (DEVELOPER_GUIDE.md)](DEVELOPER_GUIDE.md)**: System architecture, calculation pipeline data flow, in-depth mathematical and algorithmic reference for every core non-UX function (`engine/`, `models/`, `uom/`, `data/`, `reports/`), UI class/method reference tables, and extension/testing guide.
