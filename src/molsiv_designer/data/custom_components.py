@@ -7,8 +7,9 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from molsiv_designer.models.component import GasComponent
+from molsiv_designer.resources import get_data_dir
 
-DATA_DIR = Path(__file__).resolve().parent
+DATA_DIR = get_data_dir()
 
 
 def load_default_components() -> List[GasComponent]:

@@ -16,6 +16,19 @@ A native Python/PySide6 desktop application for sizing and rating fixed-bed mole
 .venv\Scripts\python.exe main.py
 ```
 
+## Windows Executables & Installer
+
+Pre-built Windows distribution artifacts (generated in `dist/`):
+- **Windows Installer (`dist/installer/MolSivDesigner-1.0.0-Setup.exe`)**: Standard Windows setup wizard (per-user or all-users, Start Menu & optional Desktop shortcuts, `.msiv` file association, sample cases, and Add/Remove Programs uninstaller).
+- **Standalone Portable Executable (`dist/MolSivDesigner-Portable.exe`)**: Single-file Windows `.exe` requiring no installation.
+- **Unpacked Executable Folder (`dist/MolSivDesigner/MolSivDesigner.exe`)**: Fast-launch unpacked directory bundle.
+
+To rebuild the icon, executables, and installer from source (requires `.venv` with `pyinstaller` and Inno Setup 6):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1
+```
+
 ## Documentation
 
 - **[User Guide & Engineering Manual (USER_GUIDE.md)](USER_GUIDE.md)**: Step-by-step operational walkthrough, molecular sieve selection matrix, worked example (`dehydration_case_1.msiv`), and design alert troubleshooting reference.

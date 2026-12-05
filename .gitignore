@@ -25,6 +25,7 @@ dist/
 *.egg
 wheels/
 *.spec
+!packaging/*.spec
 
 # Environment variables and secrets
 .env

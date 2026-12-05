@@ -23,10 +23,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from molsiv_designer.resources import get_user_guide_path
 from molsiv_designer.ui.theme import apply_card_shadow, get_app_stylesheet, get_palette
 
-PROJECT_ROOT = Path(__file__).resolve().parents[4]
-USER_GUIDE_PATH = PROJECT_ROOT / "USER_GUIDE.md"
+USER_GUIDE_PATH = get_user_guide_path()
 
 
 def _convert_latex_math_to_html(text: str) -> str:

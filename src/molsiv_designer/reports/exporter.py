@@ -11,6 +11,7 @@ from jinja2 import Environment, FileSystemLoader
 from molsiv_designer.data.custom_components import get_sieve_by_id
 from molsiv_designer.models.project import ProjectData
 from molsiv_designer.models.results import FullEvaluationResult
+from molsiv_designer.resources import get_reports_dir
 from molsiv_designer.uom.converter import (
     BAR_TO_PSI,
     KG_TO_LB,
@@ -20,7 +21,7 @@ from molsiv_designer.uom.converter import (
     c_to_unit,
 )
 
-REPORTS_DIR = Path(__file__).resolve().parent
+REPORTS_DIR = get_reports_dir()
 
 
 def render_datasheet_html(project: ProjectData, result: FullEvaluationResult) -> str:
