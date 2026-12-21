@@ -59,8 +59,10 @@ jobs:
         shell: pwsh
         run: |
           $env:QT_QPA_PLATFORM = "offscreen"
-          .\dist\MolSivDesigner\MolSivDesigner.exe --smoke-test
-          if ($LASTEXITCODE -ne 0) { throw "Windows smoke test failed with exit code $LASTEXITCODE" }
+          $p1 = Start-Process -FilePath ".\dist\MolSivDesigner\MolSivDesigner.exe" -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($p1.ExitCode -ne 0) { throw "Windows onedir smoke test failed with exit code $($p1.ExitCode)" }
+          $p2 = Start-Process -FilePath ".\dist\MolSivDesigner-Portable.exe" -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($p2.ExitCode -ne 0) { throw "Windows portable smoke test failed with exit code $($p2.ExitCode)" }
 
       - name: Compile Inno Setup installer
         shell: pwsh
