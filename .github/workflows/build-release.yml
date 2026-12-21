@@ -15,6 +15,11 @@ on:
         type: string
         required: false
         default: ""
+      macos_runner:
+        description: "macOS runner label (e.g. macos-15, macos-14, macos-latest)"
+        type: string
+        required: false
+        default: "macos-15"
 
 permissions:
   contents: write
@@ -94,7 +99,7 @@ jobs:
 
   build-macos:
     name: Build macOS arm64 (DMG + Portable)
-    runs-on: macos-latest
+    runs-on: ${{ inputs.macos_runner || 'macos-15' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -133,13 +138,23 @@ jobs:
           VERSION=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           ditto -c -k --sequesterRsrc --keepParent dist/MolSivDesigner.app "dist/MolSivDesigner-${VERSION}-macOS-arm64-Portable.zip"
 
+          rm -rf dist/dmg_stage
           mkdir -p dist/dmg_stage
-          cp -R dist/MolSivDesigner.app dist/dmg_stage/
+          ditto dist/MolSivDesigner.app dist/dmg_stage/MolSivDesigner.app
           ln -s /Applications dist/dmg_stage/Applications
-          hdiutil create -volname "MolSivDesigner ${VERSION}" \
-            -srcfolder dist/dmg_stage \
-            -ov -format UDZO \
-            "dist/MolSivDesigner-${VERSION}-macOS-arm64.dmg"
+          for attempt in 1 2 3; do
+            if hdiutil create -volname "MolSivDesigner ${VERSION}" \
+              -srcfolder dist/dmg_stage \
+              -ov -format UDZO \
+              "dist/MolSivDesigner-${VERSION}-macOS-arm64.dmg"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "hdiutil create failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep 5
+          done
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
@@ -183,7 +198,7 @@ jobs:
           find . -mindepth 2 -type f -exec mv -f {} . \;
           find . -mindepth 1 -type d -empty -delete
           rm -f SHA256SUMS.txt
-          sha256sum * > SHA256SUMS.txt
+          find . -maxdepth 1 -type f ! -name "SHA256SUMS.txt" -print0 | xargs -0 sha256sum | sed 's| \./| |' > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Create or update GitHub Release
