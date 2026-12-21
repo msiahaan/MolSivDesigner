@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from molsiv_designer.data.custom_components import get_sieve_by_id
+from molsiv_designer.data.custom_components import format_sieve_label, get_sieve_by_id
 from molsiv_designer.models.project import ProjectData
 from molsiv_designer.models.results import FullEvaluationResult
 from molsiv_designer.reports.exporter import export_datasheet_pdf, render_datasheet_html
@@ -113,6 +113,8 @@ class CalculationDetailsDialog(QDialog):
     def _create_table() -> QTableWidget:
         tbl = QTableWidget(0, 4)
         tbl.setAlternatingRowColors(True)
+        tbl.setWordWrap(True)
+        tbl.setTextElideMode(Qt.TextElideMode.ElideNone)
         tbl.setHorizontalHeaderLabels(
             ["Calculation Parameter / Factor", "Metric Engineering", "US Field Units", "Equation / Engineering Basis"]
         )
@@ -121,7 +123,9 @@ class CalculationDetailsDialog(QDialog):
         hdr.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         hdr.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
         hdr.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
-        tbl.verticalHeader().setVisible(False)
+        vhdr = tbl.verticalHeader()
+        vhdr.setVisible(False)
+        vhdr.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         return tbl
 
     @staticmethod
@@ -139,6 +143,7 @@ class CalculationDetailsDialog(QDialog):
             for c_idx, it in enumerate(items):
                 it.setFlags(it.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 tbl.setItem(r_idx, c_idx, it)
+        tbl.resizeRowsToContents()
 
     def populate_data(self, project: ProjectData, res: FullEvaluationResult) -> None:
         self.project = project
@@ -148,6 +153,7 @@ class CalculationDetailsDialog(QDialog):
         hy = res.hydraulics
         rg = res.regen
         sieve = get_sieve_by_id(project.sieve_id)
+        sieve_label = format_sieve_label(project.sieve_id, project.mix_particle_sizes)
 
         sizing_rows = [
             (
@@ -184,7 +190,7 @@ class CalculationDetailsDialog(QDialog):
                 "Fresh Equilibrium Water Capacity (Cap_fresh)",
                 f"{sz.fresh_capacity_wt_frac * 100:.1f} wt%",
                 f"{sz.fresh_capacity_wt_frac * 100:.1f} lb / 100 lb",
-                f"{sieve['label']} (Bulk Density = {sieve['bulk_density_kg_m3']:.0f} kg/m³)",
+                f"{sieve_label} (Bulk Density = {sieve['bulk_density_kg_m3']:.0f} kg/m³)",
             ),
             (
                 "Aging / Fouling Factor (f_age)",

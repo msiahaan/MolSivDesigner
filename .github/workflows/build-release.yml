@@ -1,0 +1,192 @@
+name: Build and Release (Windows & macOS)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: "Publish artifacts as a GitHub Release"
+        type: boolean
+        default: true
+      tag_name:
+        description: "Release tag (defaults to v<pyproject version> when triggered manually)"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows (Installer + Portable)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,build]"
+
+      - name: Run unit tests
+        shell: pwsh
+        run: pytest -q
+
+      - name: Generate application icon
+        shell: pwsh
+        run: python packaging/generate_icon.py
+
+      - name: Build Windows onedir bundle
+        shell: pwsh
+        run: pyinstaller --noconfirm --clean packaging/molsiv_designer.spec
+
+      - name: Build Windows portable executable
+        shell: pwsh
+        run: pyinstaller --noconfirm --clean packaging/molsiv_designer_portable.spec
+
+      - name: Smoke-test Windows executable
+        shell: pwsh
+        run: |
+          $env:QT_QPA_PLATFORM = "offscreen"
+          .\dist\MolSivDesigner\MolSivDesigner.exe --smoke-test
+          if ($LASTEXITCODE -ne 0) { throw "Windows smoke test failed with exit code $LASTEXITCODE" }
+
+      - name: Compile Inno Setup installer
+        shell: pwsh
+        run: |
+          $iscc = @(
+            "${env:LOCALAPPDATA}\Programs\Inno Setup 6\ISCC.exe",
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+            "C:\Program Files\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            $cmd = Get-Command iscc -ErrorAction SilentlyContinue
+            if ($cmd) { $iscc = $cmd.Source }
+          }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc packaging\molsiv_designer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-dist
+          path: |
+            dist/installer/MolSivDesigner-*-Setup.exe
+            dist/MolSivDesigner-Portable.exe
+          if-no-files-found: error
+
+  build-macos:
+    name: Build macOS arm64 (DMG + Portable)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,build]"
+
+      - name: Run unit tests
+        run: pytest -q
+
+      - name: Generate macOS .icns icon
+        run: |
+          QT_QPA_PLATFORM=offscreen python packaging/generate_icon.py --iconset
+          iconutil -c icns assets/molsiv_designer.iconset -o assets/molsiv_designer.icns
+
+      - name: Build macOS .app bundle
+        run: pyinstaller --noconfirm --clean packaging/molsiv_designer_macos.spec
+
+      - name: Ad-hoc sign macOS .app bundle
+        run: codesign --force --deep --sign - dist/MolSivDesigner.app
+
+      - name: Smoke-test macOS .app bundle
+        run: |
+          QT_QPA_PLATFORM=offscreen ./dist/MolSivDesigner.app/Contents/MacOS/MolSivDesigner --smoke-test
+
+      - name: Package macOS Portable ZIP and DMG installer
+        run: |
+          VERSION=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          ditto -c -k --sequesterRsrc --keepParent dist/MolSivDesigner.app "dist/MolSivDesigner-${VERSION}-macOS-arm64-Portable.zip"
+
+          mkdir -p dist/dmg_stage
+          cp -R dist/MolSivDesigner.app dist/dmg_stage/
+          ln -s /Applications dist/dmg_stage/Applications
+          hdiutil create -volname "MolSivDesigner ${VERSION}" \
+            -srcfolder dist/dmg_stage \
+            -ov -format UDZO \
+            "dist/MolSivDesigner-${VERSION}-macOS-arm64.dmg"
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-dist
+          path: |
+            dist/MolSivDesigner-*-macOS-arm64.dmg
+            dist/MolSivDesigner-*-macOS-arm64-Portable.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Resolve release tag and generate checksums
+        id: meta
+        run: |
+          VERSION=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [[ -n "${{ inputs.tag_name }}" ]]; then
+            TAG="${{ inputs.tag_name }}"
+          else
+            TAG="v${VERSION}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "MolSivDesigner ${{ steps.meta.outputs.tag }}"
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            release-assets/*

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from molsiv_designer.data.custom_components import get_sieve_by_id
+from molsiv_designer.data.custom_components import get_layered_sieves
 from molsiv_designer.models.project import ProjectData
 from molsiv_designer.models.results import SizingResult, ThermoResult
 from molsiv_designer.uom.converter import KG_TO_LB, MW_WATER
@@ -74,7 +74,7 @@ def calculate_mtz_spec_factor(product_water_ppmv: float) -> float:
 
 def evaluate_sizing(project: ProjectData, thermo: ThermoResult) -> SizingResult:
     """Calculate water load, equilibrium zone, MTZ, sieve weight, and vessel heights."""
-    sieve = get_sieve_by_id(project.sieve_id)
+    ez_sieve, mtz_sieve = get_layered_sieves(project.sieve_id, project.mix_particle_sizes)
     n_online = max(1, int(project.online_beds))
     n_total = max(n_online, int(project.total_beds))
     t_ads_hr = max(1.0, float(project.adsorption_time_hr))
@@ -89,12 +89,12 @@ def evaluate_sizing(project: ProjectData, thermo: ThermoResult) -> SizingResult:
     water_load_per_bed_lb = water_load_per_bed_kg * KG_TO_LB
 
     # 2. Effective Equilibrium Capacity (kg H2O / kg sieve)
-    fresh_cap = float(sieve["fresh_capacity_wt_frac"])
+    fresh_cap = float(ez_sieve["fresh_capacity_wt_frac"])
     f_age = max(0.30, min(1.00, float(project.aging_factor)))
     ct = calculate_ct_temperature_factor(project.feed_temperature_c)
     css = calculate_css_saturation_factor(thermo.relative_saturation_pct)
     f_coads, f_mtz_coads = calculate_coadsorption_modifiers(
-        sieve_type=str(sieve["sieve_type"]),
+        sieve_type=str(ez_sieve["sieve_type"]),
         y_h2s=thermo.y_h2s,
         y_co2=thermo.y_co2,
         y_heavy_hc=thermo.y_heavy_hc,
@@ -108,16 +108,17 @@ def evaluate_sizing(project: ProjectData, thermo: ThermoResult) -> SizingResult:
     v_s_m_min = thermo.actual_flow_m3_h / (60.0 * n_online * bed_area_m2)
 
     # 4. Equilibrium Zone (EZ) Sieve Mass and Height
-    rho_bulk = float(sieve["bulk_density_kg_m3"])
+    rho_bulk_ez = float(ez_sieve["bulk_density_kg_m3"])
     sieve_mass_ez_kg = water_load_per_bed_kg / eff_cap
-    ez_height_m = sieve_mass_ez_kg / (rho_bulk * bed_area_m2)
+    ez_height_m = sieve_mass_ez_kg / (rho_bulk_ez * bed_area_m2)
 
     # 5. Mass Transfer Zone (MTZ) Height and Sieve Mass (GPSA Eq. 20-16)
-    z_ref_m = float(sieve["z_ref_m"])
+    rho_bulk_mtz = float(mtz_sieve["bulk_density_kg_m3"])
+    z_ref_m = float(mtz_sieve["z_ref_m"])
     mtz_spec_factor = calculate_mtz_spec_factor(thermo.product_water_ppmv)
     v_ratio = max(0.05, v_s_m_min / V_REF_M_MIN)
     mtz_height_m = z_ref_m * (v_ratio ** 0.30) * mtz_spec_factor * f_mtz_coads
-    sieve_mass_mtz_kg = mtz_height_m * bed_area_m2 * rho_bulk
+    sieve_mass_mtz_kg = mtz_height_m * bed_area_m2 * rho_bulk_mtz
 
     # 6. Total Active Bed Height, Sieve Mass, and Estimated Tangent-to-Tangent Height
     total_bed_height_m = ez_height_m + mtz_height_m

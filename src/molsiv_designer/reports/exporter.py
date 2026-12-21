@@ -8,7 +8,7 @@ from typing import Any, Dict, List
 
 from jinja2 import Environment, FileSystemLoader
 
-from molsiv_designer.data.custom_components import get_sieve_by_id
+from molsiv_designer.data.custom_components import format_sieve_label, get_sieve_by_id
 from molsiv_designer.models.project import ProjectData
 from molsiv_designer.models.results import FullEvaluationResult
 from molsiv_designer.resources import get_reports_dir
@@ -28,7 +28,8 @@ def render_datasheet_html(project: ProjectData, result: FullEvaluationResult) ->
     """Render the complete HTML process datasheet for the given project and evaluation result."""
     env = Environment(loader=FileSystemLoader(str(REPORTS_DIR)), autoescape=True)
     template = env.get_template("template.html.j2")
-    sieve = get_sieve_by_id(project.sieve_id)
+    sieve = dict(get_sieve_by_id(project.sieve_id))
+    sieve["label"] = format_sieve_label(project.sieve_id, project.mix_particle_sizes)
 
     active_components: List[Dict[str, Any]] = []
     for comp in project.all_components():

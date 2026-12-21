@@ -78,3 +78,34 @@ def test_product_water_spec_affects_mtz_and_min_regen_temp() -> None:
 
     assert res_cryo.sizing.mtz_height_m > res_pipe.sizing.mtz_height_m
     assert res_cryo.regen.min_required_regen_temp_c > res_pipe.regen.min_required_regen_temp_c
+
+
+def test_all_16_sieve_combinations_exist() -> None:
+    """Verify all 4 grades x 2 sizes x 2 shapes resolve cleanly."""
+    from molsiv_designer.data.custom_components import find_sieve
+
+    for grade in ("3A", "4A", "5A", "13X"):
+        for size in ('1/8"', '1/16"'):
+            for shape in ("Bead", "Pellet"):
+                s = find_sieve(grade, size, shape)
+                assert s["sieve_type"] == grade
+                assert s["nominal_size"] == size
+                assert s["shape"] == shape
+
+
+def test_mixed_particle_sizes_layered_bed() -> None:
+    """Verify mixed particle size bed (1/8\" EZ + 1/16\" MTZ) has shorter MTZ than pure 1/8\"
+    and lower pressure drop than pure 1/16\".
+    """
+    p_1_8 = ProjectData(sieve_id="4A_1_8_bead", mix_particle_sizes=False)
+    p_1_16 = ProjectData(sieve_id="4A_1_16_bead", mix_particle_sizes=False)
+    p_mix = ProjectData(sieve_id="4A_1_8_bead", mix_particle_sizes=True)
+
+    r_1_8 = evaluate_project(p_1_8)
+    r_1_16 = evaluate_project(p_1_16)
+    r_mix = evaluate_project(p_mix)
+
+    assert r_mix.sizing.mtz_height_m < r_1_8.sizing.mtz_height_m
+    assert abs(r_mix.sizing.mtz_height_m - r_1_16.sizing.mtz_height_m) < 1e-6
+    assert r_1_8.hydraulics.dp_per_m_kpa < r_mix.hydraulics.dp_per_m_kpa < r_1_16.hydraulics.dp_per_m_kpa
+    assert r_mix.hydraulics.total_bed_dp_bar < r_1_16.hydraulics.total_bed_dp_bar

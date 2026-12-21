@@ -135,6 +135,10 @@ def get_app_stylesheet(mode: str = "LIGHT") -> str:
         border: 1px solid {p.border_card};
         border-radius: 14px;
     }}
+    QFrame#navbar QPushButton {{
+        padding: 5px 9px;
+        font-size: 8.5pt;
+    }}
     QFrame#inputGroup {{
         background-color: {p.bg_input};
         border: 1px solid {p.border_input};
@@ -290,6 +294,11 @@ def get_app_stylesheet(mode: str = "LIGHT") -> str:
         color: {p.text_muted};
         border: none;
     }}
+    QComboBox:disabled {{
+        background-color: {p.bg_input_readonly};
+        color: {p.text_muted};
+        border: 1px dashed {p.border_input};
+    }}
     QComboBox::drop-down {{
         border: none;
         width: 22px;
@@ -301,6 +310,27 @@ def get_app_stylesheet(mode: str = "LIGHT") -> str:
         selection-background-color: {p.accent_primary};
         selection-color: #ffffff;
         outline: 0;
+    }}
+    QCheckBox {{
+        color: {p.text_primary};
+        font-weight: 600;
+        font-size: 9pt;
+        spacing: 8px;
+        background: transparent;
+    }}
+    QCheckBox::indicator {{
+        width: 16px;
+        height: 16px;
+        border-radius: 4px;
+        border: 1.5px solid {p.border_input};
+        background-color: {p.bg_input};
+    }}
+    QCheckBox::indicator:hover {{
+        border-color: {p.border_focus};
+    }}
+    QCheckBox::indicator:checked {{
+        background-color: {p.accent_primary};
+        border-color: {p.accent_primary};
     }}
     QTableWidget {{
         background-color: {p.bg_card};
@@ -432,7 +462,9 @@ def strip_spinbox_buttons(spin: QAbstractSpinBox) -> None:
 
 
 def guard_combobox(combo: QComboBox, min_width: int = 85) -> None:
-    """Configure a QComboBox so text is never truncated and guard accidental mouse-wheel changes."""
+    """Configure a QComboBox so long items don't blow out layout width and guard wheel scroll."""
+    combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+    combo.setMinimumContentsLength(6)
     combo.setMinimumWidth(min_width)
     guard_wheel_scroll(combo)
 

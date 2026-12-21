@@ -16,7 +16,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QToolTip, QWidget
 
-from molsiv_designer.data.custom_components import get_sieve_by_id
+from molsiv_designer.data.custom_components import format_sieve_label, get_sieve_by_id
 from molsiv_designer.models.project import ProjectData
 from molsiv_designer.models.results import FullEvaluationResult
 from molsiv_designer.ui.theme import get_palette
@@ -28,7 +28,7 @@ class VesselDiagramWidget(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setMinimumSize(500, 420)
+        self.setMinimumSize(420, 360)
         self.setMouseTracking(True)
         self._project: Optional[ProjectData] = None
         self._result: Optional[FullEvaluationResult] = None
@@ -176,6 +176,8 @@ class VesselDiagramWidget(QWidget):
         thermo = self._result.thermo
         regen = self._result.regen
         sieve = get_sieve_by_id(self._project.sieve_id)
+        sieve_label = format_sieve_label(self._project.sieve_id, self._project.mix_particle_sizes)
+        is_mixed = bool(self._project.mix_particle_sizes)
         is_metric = self._project.unit_system == "METRIC"
 
         w = rect.width()
@@ -187,7 +189,7 @@ class VesselDiagramWidget(QWidget):
         painter.drawText(
             QRectF(18, 12, w - 36, 22),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            f"2D VESSEL & BED ZONE BLUEPRINT   •   {self._project.total_beds} Adsorbers ({self._project.online_beds} Online / {self._project.total_beds - self._project.online_beds} Regen)   •   {sieve['label']}",
+            f"2D VESSEL & BED ZONE BLUEPRINT   •   {self._project.total_beds} Adsorbers ({self._project.online_beds} Online / {self._project.total_beds - self._project.online_beds} Regen)   •   {sieve_label}",
         )
 
         # 3. Vessel Shell Coordinates (Responsive to canvas dimensions)
@@ -273,57 +275,85 @@ class VesselDiagramWidget(QWidget):
         y_cur += h_top_ball
         y_bed_top = y_cur
 
-        # Equilibrium Zone (EZ)
-        r_ez = QRectF(ix, y_cur, iw, h_ez)
-        ez_grad = QLinearGradient(r_ez.left(), r_ez.top(), r_ez.right(), r_ez.top())
-        if is_dark:
-            ez_grad.setColorAt(0.0, QColor("#1d4ed8"))
-            ez_grad.setColorAt(0.5, QColor("#2563eb"))
-            ez_grad.setColorAt(1.0, QColor("#1e40af"))
-        else:
-            ez_grad.setColorAt(0.0, QColor("#93c5fd"))
-            ez_grad.setColorAt(0.5, QColor("#dbeafe"))
-            ez_grad.setColorAt(1.0, QColor("#60a5fa"))
-        painter.fillRect(r_ez, QBrush(ez_grad))
-        ez_Hovered = self._hovered_zone_id == "EZ"
-        painter.setPen(QPen(QColor("#38bdf8" if ez_Hovered else ("#60a5fa" if is_dark else "#1d4ed8")), 2.2 if ez_Hovered else 1.3))
-        painter.drawRect(r_ez)
-        self._interactive_zones.append(
-            (
-                "EZ",
-                r_ez,
-                f"Equilibrium Zone (EZ): Height = {sizing.ez_height_m:.2f} m ({sizing.ez_height_m * M_TO_FT:.2f} ft) • "
-                f"Sieve Mass = {sizing.sieve_mass_ez_kg:,.0f} kg ({sizing.sieve_mass_ez_kg * KG_TO_LB:,.0f} lb) • "
-                f"Effective Capacity = {sizing.effective_capacity_wt_frac * 100:.2f} wt%",
+        if is_mixed:
+            # Top Layer: 1/8" Particles (Equilibrium Zone)
+            r_ez = QRectF(ix, y_cur, iw, h_ez)
+            ez_grad = QLinearGradient(r_ez.left(), r_ez.top(), r_ez.right(), r_ez.top())
+            if is_dark:
+                ez_grad.setColorAt(0.0, QColor("#1d4ed8"))
+                ez_grad.setColorAt(0.5, QColor("#2563eb"))
+                ez_grad.setColorAt(1.0, QColor("#1e40af"))
+            else:
+                ez_grad.setColorAt(0.0, QColor("#93c5fd"))
+                ez_grad.setColorAt(0.5, QColor("#dbeafe"))
+                ez_grad.setColorAt(1.0, QColor("#60a5fa"))
+            painter.fillRect(r_ez, QBrush(ez_grad))
+            ez_hovered = self._hovered_zone_id == "EZ"
+            painter.setPen(QPen(QColor("#38bdf8" if ez_hovered else ("#60a5fa" if is_dark else "#1d4ed8")), 2.2 if ez_hovered else 1.3))
+            painter.drawRect(r_ez)
+            self._interactive_zones.append(
+                (
+                    "EZ",
+                    r_ez,
+                    f"1/8\" Particles Layer (EZ): Height = {sizing.ez_height_m:.2f} m ({sizing.ez_height_m * M_TO_FT:.2f} ft) • "
+                    f"Sieve Mass = {sizing.sieve_mass_ez_kg:,.0f} kg ({sizing.sieve_mass_ez_kg * KG_TO_LB:,.0f} lb) • "
+                    f"Effective Capacity = {sizing.effective_capacity_wt_frac * 100:.2f} wt%",
+                )
             )
-        )
-        y_cur += h_ez
+            y_cur += h_ez
 
-        # Mass Transfer Zone (MTZ)
-        r_mtz = QRectF(ix, y_cur, iw, h_mtz)
-        mtz_grad = QLinearGradient(r_mtz.left(), r_mtz.top(), r_mtz.right(), r_mtz.top())
-        if is_dark:
-            mtz_grad.setColorAt(0.0, QColor("#b45309"))
-            mtz_grad.setColorAt(0.5, QColor("#d97706"))
-            mtz_grad.setColorAt(1.0, QColor("#92400e"))
-        else:
-            mtz_grad.setColorAt(0.0, QColor("#fcd34d"))
-            mtz_grad.setColorAt(0.5, QColor("#fef3c7"))
-            mtz_grad.setColorAt(1.0, QColor("#f59e0b"))
-        painter.fillRect(r_mtz, QBrush(mtz_grad))
-        mtz_hovered = self._hovered_zone_id == "MTZ"
-        painter.setPen(QPen(QColor("#fde047" if mtz_hovered else ("#fbbf24" if is_dark else "#b45309")), 2.2 if mtz_hovered else 1.3))
-        painter.drawRect(r_mtz)
-        self._interactive_zones.append(
-            (
-                "MTZ",
-                r_mtz,
-                f"Mass Transfer Zone (MTZ): Height = {sizing.mtz_height_m:.2f} m ({sizing.mtz_height_m * M_TO_FT:.2f} ft) • "
-                f"Sieve Mass = {sizing.sieve_mass_mtz_kg:,.0f} kg ({sizing.sieve_mass_mtz_kg * KG_TO_LB:,.0f} lb) • "
-                f"GPSA Eq. 20-16 (f_spec = {sizing.mtz_spec_factor:.2f})",
+            # Bottom Layer: 1/16" Particles (Mass Transfer Zone)
+            r_mtz = QRectF(ix, y_cur, iw, h_mtz)
+            mtz_grad = QLinearGradient(r_mtz.left(), r_mtz.top(), r_mtz.right(), r_mtz.top())
+            if is_dark:
+                mtz_grad.setColorAt(0.0, QColor("#b45309"))
+                mtz_grad.setColorAt(0.5, QColor("#d97706"))
+                mtz_grad.setColorAt(1.0, QColor("#92400e"))
+            else:
+                mtz_grad.setColorAt(0.0, QColor("#fcd34d"))
+                mtz_grad.setColorAt(0.5, QColor("#fef3c7"))
+                mtz_grad.setColorAt(1.0, QColor("#f59e0b"))
+            painter.fillRect(r_mtz, QBrush(mtz_grad))
+            mtz_hovered = self._hovered_zone_id == "MTZ"
+            painter.setPen(QPen(QColor("#fde047" if mtz_hovered else ("#fbbf24" if is_dark else "#b45309")), 2.2 if mtz_hovered else 1.3))
+            painter.drawRect(r_mtz)
+            self._interactive_zones.append(
+                (
+                    "MTZ",
+                    r_mtz,
+                    f"1/16\" Particles Layer (MTZ): Height = {sizing.mtz_height_m:.2f} m ({sizing.mtz_height_m * M_TO_FT:.2f} ft) • "
+                    f"Sieve Mass = {sizing.sieve_mass_mtz_kg:,.0f} kg ({sizing.sieve_mass_mtz_kg * KG_TO_LB:,.0f} lb) • "
+                    f"GPSA Eq. 20-16 (f_spec = {sizing.mtz_spec_factor:.2f})",
+                )
             )
-        )
-        y_cur += h_mtz
+            y_cur += h_mtz
+        else:
+            # Single Unified Sieve Bed (No Split)
+            r_bed_zone = QRectF(ix, y_cur, iw, h_ez + h_mtz)
+            bed_grad = QLinearGradient(r_bed_zone.left(), r_bed_zone.top(), r_bed_zone.right(), r_bed_zone.top())
+            if is_dark:
+                bed_grad.setColorAt(0.0, QColor("#1d4ed8"))
+                bed_grad.setColorAt(0.5, QColor("#2563eb"))
+                bed_grad.setColorAt(1.0, QColor("#1e40af"))
+            else:
+                bed_grad.setColorAt(0.0, QColor("#93c5fd"))
+                bed_grad.setColorAt(0.5, QColor("#dbeafe"))
+                bed_grad.setColorAt(1.0, QColor("#60a5fa"))
+            painter.fillRect(r_bed_zone, QBrush(bed_grad))
+            bed_hovered = self._hovered_zone_id == "BED"
+            painter.setPen(QPen(QColor("#38bdf8" if bed_hovered else ("#60a5fa" if is_dark else "#1d4ed8")), 2.2 if bed_hovered else 1.3))
+            painter.drawRect(r_bed_zone)
+            self._interactive_zones.append(
+                (
+                    "BED",
+                    r_bed_zone,
+                    f"Active Sieve Bed ({sieve['nominal_size']} {sieve['shape']}): Height = {sizing.total_bed_height_m:.2f} m ({sizing.total_bed_height_m * M_TO_FT:.2f} ft) • "
+                    f"Sieve Mass = {sizing.total_sieve_per_bed_kg:,.0f} kg ({sizing.total_sieve_per_bed_kg * KG_TO_LB:,.0f} lb) • "
+                    f"EZ = {sizing.ez_height_m:.2f} m / MTZ = {sizing.mtz_height_m:.2f} m • "
+                    f"Effective Capacity = {sizing.effective_capacity_wt_frac * 100:.2f} wt%",
+                )
+            )
+            y_cur += h_ez + h_mtz
         y_bed_bot = y_cur
 
         # Bottom Ceramic Balls
@@ -334,12 +364,14 @@ class VesselDiagramWidget(QWidget):
         )
 
         # 5. Format Units for Zone Labels & Floating Stream Cards
+        shape_plural = "BEADS" if str(sieve["shape"]).lower() == "bead" else "PELLETS"
         if is_metric:
             d_txt = f"D_i = {self._project.vessel_id_mm:.0f} mm"
             l_tt_txt = f"L_T-T = {sizing.tangent_to_tangent_m:.2f} m"
             l_bed_txt = f"L_bed = {sizing.total_bed_height_m:.2f} m"
-            ez_txt = f"EQUILIBRIUM ZONE (EZ)\n{sizing.ez_height_m:.2f} m  •  {sizing.sieve_mass_ez_kg:,.0f} kg"
-            mtz_txt = f"MASS TRANSFER ZONE (MTZ)\n{sizing.mtz_height_m:.2f} m  •  {sizing.sieve_mass_mtz_kg:,.0f} kg"
+            ez_txt = f"1/8\" PARTICLES (TOP)\n{sizing.ez_height_m:.2f} m  •  {sizing.sieve_mass_ez_kg:,.0f} kg"
+            mtz_txt = f"1/16\" PARTICLES (BOTTOM)\n{sizing.mtz_height_m:.2f} m  •  {sizing.sieve_mass_mtz_kg:,.0f} kg"
+            bed_txt = f"{sieve['sieve_type']} {sieve['nominal_size']} {shape_plural}\n{sizing.total_bed_height_m:.2f} m  •  {sizing.total_sieve_per_bed_kg:,.0f} kg"
             feed_card_lines = [
                 f"Pressure: {self._project.feed_pressure_barg:.1f} bar(g)   •   Temp: {self._project.feed_temperature_c:.1f} °C",
                 f"Flowrate: {thermo.std_flow_sm3_h:,.0f} Sm³/h ({thermo.mass_flow_kg_h:,.0f} kg/h)",
@@ -361,8 +393,9 @@ class VesselDiagramWidget(QWidget):
             d_txt = f"D_i = {d_ft:.2f} ft ({d_in:.0f} in)"
             l_tt_txt = f"L_T-T = {sizing.tangent_to_tangent_m * M_TO_FT:.2f} ft"
             l_bed_txt = f"L_bed = {sizing.total_bed_height_m * M_TO_FT:.2f} ft"
-            ez_txt = f"EQUILIBRIUM ZONE (EZ)\n{sizing.ez_height_m * M_TO_FT:.2f} ft  •  {sizing.sieve_mass_ez_kg * KG_TO_LB:,.0f} lb"
-            mtz_txt = f"MASS TRANSFER ZONE (MTZ)\n{sizing.mtz_height_m * M_TO_FT:.2f} ft  •  {sizing.sieve_mass_mtz_kg * KG_TO_LB:,.0f} lb"
+            ez_txt = f"1/8\" PARTICLES (TOP)\n{sizing.ez_height_m * M_TO_FT:.2f} ft  •  {sizing.sieve_mass_ez_kg * KG_TO_LB:,.0f} lb"
+            mtz_txt = f"1/16\" PARTICLES (BOTTOM)\n{sizing.mtz_height_m * M_TO_FT:.2f} ft  •  {sizing.sieve_mass_mtz_kg * KG_TO_LB:,.0f} lb"
+            bed_txt = f"{sieve['sieve_type']} {sieve['nominal_size']} {shape_plural}\n{sizing.total_bed_height_m * M_TO_FT:.2f} ft  •  {sizing.total_sieve_per_bed_kg * KG_TO_LB:,.0f} lb"
             feed_card_lines = [
                 f"Pressure: {self._project.feed_pressure_barg * BAR_TO_PSI:.0f} psig   •   Temp: {c_to_unit(self._project.feed_temperature_c, '°F'):.1f} °F",
                 f"Flowrate: {thermo.field_flow_mmscfd:.2f} MMSCFD ({thermo.mass_flow_kg_h * KG_TO_LB:,.0f} lb/hr)",
@@ -381,11 +414,15 @@ class VesselDiagramWidget(QWidget):
 
         # Zone labels
         painter.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
-        painter.setPen(QColor("#ffffff" if is_dark else "#1e3a8a"))
-        painter.drawText(r_ez, Qt.AlignmentFlag.AlignCenter, ez_txt)
+        if is_mixed:
+            painter.setPen(QColor("#ffffff" if is_dark else "#1e3a8a"))
+            painter.drawText(r_ez, Qt.AlignmentFlag.AlignCenter, ez_txt)
 
-        painter.setPen(QColor("#ffffff" if is_dark else "#78350f"))
-        painter.drawText(r_mtz, Qt.AlignmentFlag.AlignCenter, mtz_txt)
+            painter.setPen(QColor("#ffffff" if is_dark else "#78350f"))
+            painter.drawText(r_mtz, Qt.AlignmentFlag.AlignCenter, mtz_txt)
+        else:
+            painter.setPen(QColor("#ffffff" if is_dark else "#1e3a8a"))
+            painter.drawText(r_bed_zone, Qt.AlignmentFlag.AlignCenter, bed_txt)
 
         # Internal Diameter Pill across Top Freeboard
         d_pill = QRectF(vx + 16, vy + 2, vw - 32, 18)

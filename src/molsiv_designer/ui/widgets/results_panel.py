@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -45,10 +46,13 @@ class HeroStatCard(QFrame):
 
         self.title_lbl = QLabel(label.upper())
         self.title_lbl.setObjectName("fieldLabel")
+        self.title_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.val_lbl = QLabel("--")
         self.val_lbl.setStyleSheet("font-size: 15pt; font-weight: 800; background: transparent; border: none;")
+        self.val_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.sub_lbl = QLabel("")
         self.sub_lbl.setObjectName("cardSubtitle")
+        self.sub_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
 
         layout.addWidget(self.title_lbl)
         layout.addWidget(self.val_lbl)
@@ -112,8 +116,10 @@ class ResultsPanel(QWidget):
         title_col.setSpacing(1)
         title = QLabel("Adsorber Vessel Schematic & Stream Summary")
         title.setObjectName("cardTitle")
+        title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         sub = QLabel("Live GPSA Chapter 20 visual rating • Click 'View Detailed Calculations ↗' for full equations")
         sub.setObjectName("cardSubtitle")
+        sub.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         title_col.addWidget(title)
         title_col.addWidget(sub)
 
@@ -128,8 +134,7 @@ class ResultsPanel(QWidget):
         self.details_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.details_btn.clicked.connect(self.open_calculation_details_window)
 
-        hdr_row.addLayout(title_col)
-        hdr_row.addStretch()
+        hdr_row.addLayout(title_col, 1)
         hdr_row.addWidget(self.status_pill)
         hdr_row.addSpacing(6)
         hdr_row.addWidget(self.details_btn)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from molsiv_designer.data.custom_components import get_sieve_by_id
+from molsiv_designer.data.custom_components import get_layered_sieves
 from molsiv_designer.engine.hydraulics import (
     KG_M3_TO_LB_FT3,
     PSI_PER_FT_TO_KPA_PER_M,
@@ -71,7 +71,8 @@ def evaluate_regeneration(
     sizing: SizingResult,
 ) -> RegenResult:
     """Calculate regeneration heat duty breakdown, required regen gas flowrate, and regen hydraulics."""
-    sieve = get_sieve_by_id(project.sieve_id)
+    ez_sieve, mtz_sieve = get_layered_sieves(project.sieve_id, project.mix_particle_sizes)
+    sieve = ez_sieve
     n_online = max(1, int(project.online_beds))
     n_total = max(n_online + 1, int(project.total_beds))
     n_regen_beds = max(1, n_total - n_online)
@@ -166,12 +167,18 @@ def evaluate_regeneration(
     regen_velocity_m_min = regen_actual_m3_h / (60.0 * sizing.bed_area_m2)
     regen_velocity_ft_min = regen_velocity_m_min * M_TO_FT
 
+    l_bed = max(1e-6, sizing.total_bed_height_m)
+    f_ez = sizing.ez_height_m / l_bed
+    f_mtz = sizing.mtz_height_m / l_bed
+    ergun_b_eff = f_ez * float(ez_sieve["ergun_b"]) + f_mtz * float(mtz_sieve["ergun_b"])
+    ergun_c_eff = f_ez * float(ez_sieve["ergun_c"]) + f_mtz * float(mtz_sieve["ergun_c"])
+
     regen_dp_per_ft_psi = modified_ergun_dp_psi_per_ft(
         v_ft_min=regen_velocity_ft_min,
         mu_cp=regen_visc_cp,
         rho_lb_ft3=regen_gas_density_kg_m3 * KG_M3_TO_LB_FT3,
-        ergun_b=float(sieve["ergun_b"]),
-        ergun_c=float(sieve["ergun_c"]),
+        ergun_b=ergun_b_eff,
+        ergun_c=ergun_c_eff,
     )
     regen_dp_per_m_kpa = regen_dp_per_ft_psi * PSI_PER_FT_TO_KPA_PER_M
     regen_total_dp_bar = (regen_dp_per_ft_psi * (sizing.total_bed_height_m * M_TO_FT)) / BAR_TO_PSI

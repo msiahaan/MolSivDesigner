@@ -3,8 +3,13 @@
 
 from pathlib import Path
 
+from PyInstaller.utils.hooks import collect_all
+
 ROOT_DIR = Path(SPECPATH).resolve().parent
 SRC_DIR = ROOT_DIR / "src"
+
+cp_datas, cp_binaries, cp_hiddenimports = collect_all("CoolProp")
+pf_datas, pf_binaries, pf_hiddenimports = collect_all("pyfluids")
 
 EXCLUDES = [
     "tkinter",
@@ -71,10 +76,15 @@ DATAS = [
 a = Analysis(
     [str(ROOT_DIR / "main.py")],
     pathex=[str(SRC_DIR)],
-    binaries=[],
-    datas=DATAS,
+    binaries=cp_binaries + pf_binaries,
+    datas=DATAS + cp_datas + pf_datas,
     hiddenimports=[
         "jinja2.ext",
+        "CoolProp",
+        "CoolProp.CoolProp",
+        "pyfluids",
+        *cp_hiddenimports,
+        *pf_hiddenimports,
     ],
     hookspath=[],
     hooksconfig={},

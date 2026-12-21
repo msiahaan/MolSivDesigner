@@ -88,17 +88,17 @@ Click the **`🧪 2. Gas Composition (16+)`** tab (or click **`Edit Gas →`** a
 2. **Entering Component Mole Percentages**:
    * Enter mole percentages (`%`) for any of the **16 built-in components** ($\text{CH}_4$, $\text{C}_2\text{H}_6$, $\text{C}_3\text{H}_8$, $i\text{-C}_4\text{H}_{10}$, $n\text{-C}_4\text{H}_{10}$, $i\text{-C}_5\text{H}_{12}$, $n\text{-C}_5\text{H}_{12}$, $\text{C}_6^+$, $\text{N}_2$, $\text{CO}_2$, $\text{H}_2\text{S}$, $\text{H}_2$, $\text{O}_2$, $\text{Ar}$, $\text{CO}$, $\text{He}$).
    * The top-right sum badge displays the current raw total. If the sum differs from `100.00%` by more than `0.05%`, the badge turns amber and the engine automatically normalizes mole fractions during calculation. Click **`Normalize 100%`** to scale your entered inputs to exactly `100.000%`.
-3. **Adding Custom Components (`+ Add Custom Component (Catalog / Kesler-Lee)`)**:
-   Click the button below the component list to open the **Add Custom Gas Component** modal dialog, which supports three methods:
-   * **Option A • Pre-Fill from Extended Chemical Catalog**: Select from pre-configured heavy hydrocarbons, aromatics, olefins, mercaptans, or polar compounds (`n-Heptane`, `n-Octane`, `Benzene`, `Toluene`, `Ethylene`, `Propylene`, `Methyl Mercaptan`, `Methanol`, `Sulfur Dioxide`).
-   * **Option B • Kesler-Lee Pseudo-Component Estimator**: For custom condensate cuts or petroleum fractions (e.g., `C7+`, `C9+`), enter the **Molecular Weight (MW)** in the lower card, enter the **Liquid Specific Gravity (`60°F/60°F`)** and optional **Normal Boiling Point (`°C`)**, and click **`⚡ Estimate Critical Properties via Kesler-Lee`**. The app automatically populates $T_c$, $P_c$, acentric factor $\omega$, and ideal-gas heat capacity $C_p$.
-   * **Manual Entry & Chemical Family Classification**: You can manually edit any critical property and select the **Chemical Family**, which controls how the component interacts with water VLE and sieve pores:
+3. **Adding Custom Components (`+ Add Component (CoolProp / PyFluids / Kesler-Lee)`)**:
+   Click the button below the component list to open the **Add Gas Component** modal dialog, which supports three methods:
+   * **Option A • CoolProp / PyFluids & Extended Chemical Catalog**: Search and browse **136 pure CoolProp / PyFluids fluids** (defaulting to **Process & Gas Fluids**, with category toggles for **All CoolProp Fluids**, **Refrigerants & Specialty**, or **Built-in Catalog Only** such as `Methyl Mercaptan / CH3SH`). Selecting a fluid or clicking **`⚡ Estimate Critical Properties via CoolProp / PyFluids`** automatically retrieves $MW$, $T_c$, $P_c$, acentric factor $\omega$, ideal-gas heat capacity $C_p(25\text{ °C})$, temperature slope $dC_p/dT$, normal boiling point $T_b$, and infers the chemical family.
+   * **Option B • Kesler-Lee Pseudo-Component Estimator**: For undefined condensate cuts or petroleum fractions (e.g., `C7+`, `C9+`) not listed in CoolProp / PyFluids, enter the **Molecular Weight (MW)**, **Liquid Specific Gravity (`60°F/60°F`)**, and optional **Normal Boiling Point (`°C`)**, then click **`⚡ Estimate Critical Properties via Kesler-Lee`**.
+   * **Manual Entry & Chemical Family Classification**: You can manually inspect or edit any critical property and select the **Chemical Family**, which controls how the component interacts with water VLE and sieve pores:
      * *Heavy Hydrocarbon ($\text{C}_4^+$ / Aromatic / Condensate)*: Applies heavy-HC co-adsorption factors on `4A`/`5A`/`13X` sieves.
      * *Light Hydrocarbon (Paraffin / Olefin)*: Treated as sweet hydrocarbon in Bukacek water VLE.
-     * *Sour Acid Gas ($\text{H}_2\text{S}$ / Mercaptan-like)*: Applies $\text{H}_2\text{S}$ sour water capacity enhancement and checks for $\text{COS}$ catalysis on `4A`/`5A` sieves.
+     * *Sour Acid Gas ($\text{H}_2\text{S}$ / COS / Mercaptan-like)*: Applies $\text{H}_2\text{S}$ sour water capacity enhancement and checks for $\text{COS}$ catalysis on `4A`/`5A` sieves.
      * *Acid Gas ($\text{CO}_2$ / $\text{SO}_2$-like)*: Applies $\text{CO}_2$ water solubility enhancement and co-adsorption modifiers.
      * *Inert / Non-Hydrocarbon Gas*: Uses real-gas Poynting + fugacity VLE.
-   * Custom components appear in the table with a `• Custom` tag and an **`✕`** button so you can remove them at any time.
+   * Custom components appear in the table with a `• CoolProp`, `• Kesler-Lee`, or `• Custom` tag and an **`✕`** button so you can remove them at any time.
 4. **Sticky Mixture Summary Card**: At the bottom of the composition panel, inspect the live mixture properties: Molecular Weight ($MW$), Specific Gravity ($SG$), Peng-Robinson Compressibility ($Z$), Operating Gas Density ($\rho$), Lee-Gonzalez-Eakin Viscosity ($\mu$), and Saturated Water Content across all unit bases.
 
 ---

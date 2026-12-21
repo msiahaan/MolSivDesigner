@@ -80,8 +80,8 @@ class MainWindow(QMainWindow):
         self.navbar.setObjectName("navbar")
         apply_card_shadow(self.navbar, self.theme_mode)
         nav_layout = QHBoxLayout(self.navbar)
-        nav_layout.setContentsMargins(14, 7, 14, 7)
-        nav_layout.setSpacing(10)
+        nav_layout.setContentsMargins(10, 6, 10, 6)
+        nav_layout.setSpacing(6)
 
         # Brand Logo Pill + Title
         logo_badge = QLabel("◆")
@@ -98,13 +98,13 @@ class MainWindow(QMainWindow):
         title_lbl.setObjectName("cardTitle")
         subtitle_lbl = QLabel("Molecular Sieve Gas Dehydration Studio • GPSA Ch. 20")
         subtitle_lbl.setObjectName("cardSubtitle")
+        subtitle_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         brand_col.addWidget(title_lbl)
         brand_col.addWidget(subtitle_lbl)
-        nav_layout.addLayout(brand_col)
-        nav_layout.addStretch()
+        nav_layout.addLayout(brand_col, 1)
 
         # Light / Dark Mode Switcher Pill Button
-        self.theme_btn = QPushButton("🌙 Dark Mode")
+        self.theme_btn = QPushButton("🌙 Dark")
         self.theme_btn.setObjectName("secondaryBtn")
         self.theme_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.theme_btn.setToolTip("Toggle between Light Mode and Dark Mode")
@@ -113,7 +113,7 @@ class MainWindow(QMainWindow):
 
         # Unit System Switcher (Default: Metric Engineering)
         self.uom_combo = QComboBox()
-        guard_combobox(self.uom_combo, 295)
+        guard_combobox(self.uom_combo, 120)
         self.uom_combo.addItem("Metric Engineering (bar(g), °C, Sm³/h, mm)", "METRIC")
         self.uom_combo.addItem("US Field Units (psig, °F, MMSCFD, ft)", "US_FIELD")
         idx = self.uom_combo.findData(self.project.unit_system)
@@ -136,7 +136,7 @@ class MainWindow(QMainWindow):
         self.user_guide_btn.setObjectName("secondaryBtn")
         self.user_guide_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.user_guide_btn.setToolTip("Open the formatted MolSivDesigner User Guide & Engineering Manual")
-        self.calc_details_btn = QPushButton("Detailed Calculations ↗")
+        self.calc_details_btn = QPushButton("Calculations ↗")
         self.calc_details_btn.setObjectName("detailsBtn")
         self.calc_details_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.export_btn = QPushButton("Export PDF")
@@ -164,7 +164,7 @@ class MainWindow(QMainWindow):
 
         # Left Input Sidebar Container
         left_pane = QWidget()
-        left_pane.setMinimumWidth(460)
+        left_pane.setMinimumWidth(380)
         left_layout = QVBoxLayout(left_pane)
         left_layout.setContentsMargins(0, 0, 0, 0)
         left_layout.setSpacing(10)
@@ -240,7 +240,7 @@ class MainWindow(QMainWindow):
 
         # Right Main Dashboard (65% width)
         self.results_panel = ResultsPanel()
-        self.results_panel.setMinimumWidth(680)
+        self.results_panel.setMinimumWidth(520)
         self.calc_details_btn.clicked.connect(self.results_panel.open_calculation_details_window)
 
         self.feed_panel.changed.connect(self.recalculate)
@@ -251,7 +251,7 @@ class MainWindow(QMainWindow):
         splitter.addWidget(self.results_panel)
         splitter.setStretchFactor(0, 35)
         splitter.setStretchFactor(1, 65)
-        splitter.setSizes([500, 920])
+        splitter.setSizes([430, 820])
         root_layout.addWidget(splitter, 1)
 
     def switch_input_tab(self, index: int) -> None:
@@ -274,9 +274,9 @@ class MainWindow(QMainWindow):
         self.theme_mode = mode.upper()
         self.setStyleSheet(get_app_stylesheet(self.theme_mode))
         if self.theme_mode == "DARK":
-            self.theme_btn.setText("☀ Light Mode")
+            self.theme_btn.setText("☀ Light")
         else:
-            self.theme_btn.setText("🌙 Dark Mode")
+            self.theme_btn.setText("🌙 Dark")
 
         apply_card_shadow(self.navbar, self.theme_mode)
         apply_card_shadow(self.seg_bar, self.theme_mode)

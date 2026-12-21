@@ -23,6 +23,8 @@ class GasComponent:
     family: str = "hydrocarbon"  # hydrocarbon | heavy_hc | sour_co2 | sour_h2s | inert
     is_default: bool = False
     is_custom: bool = False
+    source: str = "manual"       # default | coolprop | catalog | kesler_lee | manual
+    coolprop_name: str = ""      # Original CoolProp fluid identifier when sourced from CoolProp
 
     def cp_molar_at_t(self, t_k: float) -> float:
         """Return ideal gas molar heat capacity Cp (J/(mol·K)) at temperature t_k."""
@@ -34,6 +36,8 @@ class GasComponent:
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "GasComponent":
+        is_default = bool(data.get("is_default", False))
+        default_source = "default" if is_default else "manual"
         return cls(
             id=str(data["id"]),
             name=str(data["name"]),
@@ -45,8 +49,10 @@ class GasComponent:
             cp_a_j_molk=float(data.get("cp_a_j_molk", 60.0)),
             cp_b_j_molk2=float(data.get("cp_b_j_molk2", 0.12)),
             family=str(data.get("family", "hydrocarbon")),
-            is_default=bool(data.get("is_default", False)),
+            is_default=is_default,
             is_custom=bool(data.get("is_custom", False)),
+            source=str(data.get("source", default_source)),
+            coolprop_name=str(data.get("coolprop_name", "")),
         )
 
 

@@ -26,6 +26,7 @@ dist/
 wheels/
 *.spec
 !packaging/*.spec
+assets/*.iconset/
 
 # Environment variables and secrets
 .env

@@ -113,6 +113,22 @@
       "notes": "3A pellet for sour gas and olefin streams."
     },
     {
+      "id": "3A_1_16_pellet",
+      "label": "3A — 1/16\" Pellets / Extrudates (1.6 mm)",
+      "sieve_type": "3A",
+      "shape": "Pellet",
+      "nominal_size": "1/16\"",
+      "particle_diameter_mm": 1.6,
+      "pore_size_angstrom": 3.0,
+      "bulk_density_kg_m3": 700.0,
+      "fresh_capacity_wt_frac": 0.195,
+      "specific_heat_kj_kgk": 0.963,
+      "ergun_b": 0.2380,
+      "ergun_c": 0.0002100,
+      "z_ref_m": 0.259,
+      "notes": "High mass-transfer rate 1/16\" 3A extrudate for sour gas and olefin streams."
+    },
+    {
       "id": "5A_1_8_bead",
       "label": "5A — 1/8\" Beads (3.2 mm)",
       "sieve_type": "5A",
@@ -145,6 +161,38 @@
       "notes": "Short MTZ 5A bead."
     },
     {
+      "id": "5A_1_8_pellet",
+      "label": "5A — 1/8\" Pellets / Extrudates (3.2 mm)",
+      "sieve_type": "5A",
+      "shape": "Pellet",
+      "nominal_size": "1/8\"",
+      "particle_diameter_mm": 3.2,
+      "pore_size_angstrom": 5.0,
+      "bulk_density_kg_m3": 660.0,
+      "fresh_capacity_wt_frac": 0.210,
+      "specific_heat_kj_kgk": 0.963,
+      "ergun_b": 0.0722,
+      "ergun_c": 0.0001240,
+      "z_ref_m": 0.518,
+      "notes": "5A extrudate for combined dehydration and H2S/CO2/light mercaptan removal."
+    },
+    {
+      "id": "5A_1_16_pellet",
+      "label": "5A — 1/16\" Pellets / Extrudates (1.6 mm)",
+      "sieve_type": "5A",
+      "shape": "Pellet",
+      "nominal_size": "1/16\"",
+      "particle_diameter_mm": 1.6,
+      "pore_size_angstrom": 5.0,
+      "bulk_density_kg_m3": 670.0,
+      "fresh_capacity_wt_frac": 0.210,
+      "specific_heat_kj_kgk": 0.963,
+      "ergun_b": 0.2380,
+      "ergun_c": 0.0002100,
+      "z_ref_m": 0.259,
+      "notes": "Short MTZ 5A extrudate."
+    },
+    {
       "id": "13X_1_8_bead",
       "label": "13X — 1/8\" Beads (3.2 mm)",
       "sieve_type": "13X",
@@ -175,6 +223,38 @@
       "ergun_c": 0.0001360,
       "z_ref_m": 0.259,
       "notes": "Short MTZ 13X bead."
+    },
+    {
+      "id": "13X_1_8_pellet",
+      "label": "13X — 1/8\" Pellets / Extrudates (3.2 mm)",
+      "sieve_type": "13X",
+      "shape": "Pellet",
+      "nominal_size": "1/8\"",
+      "particle_diameter_mm": 3.2,
+      "pore_size_angstrom": 10.0,
+      "bulk_density_kg_m3": 600.0,
+      "fresh_capacity_wt_frac": 0.235,
+      "specific_heat_kj_kgk": 0.963,
+      "ergun_b": 0.0722,
+      "ergun_c": 0.0001240,
+      "z_ref_m": 0.518,
+      "notes": "13X extrudate for simultaneous dehydration and heavy mercaptan/CO2 removal."
+    },
+    {
+      "id": "13X_1_16_pellet",
+      "label": "13X — 1/16\" Pellets / Extrudates (1.6 mm)",
+      "sieve_type": "13X",
+      "shape": "Pellet",
+      "nominal_size": "1/16\"",
+      "particle_diameter_mm": 1.6,
+      "pore_size_angstrom": 10.0,
+      "bulk_density_kg_m3": 610.0,
+      "fresh_capacity_wt_frac": 0.235,
+      "specific_heat_kj_kgk": 0.963,
+      "ergun_b": 0.2380,
+      "ergun_c": 0.0002100,
+      "z_ref_m": 0.259,
+      "notes": "Short MTZ 13X extrudate."
     }
   ]
 }

@@ -6,6 +6,7 @@ import math
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QFrame,
@@ -19,7 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from molsiv_designer.data.custom_components import load_sieves_catalog
+from molsiv_designer.data.custom_components import find_sieve, get_sieve_by_id
 from molsiv_designer.models.project import ProjectData
 from molsiv_designer.models.results import HydraulicsResult, RegenResult
 from molsiv_designer.ui.theme import (
@@ -51,7 +52,6 @@ class VesselCyclePanel(QFrame):
         self.setObjectName("webCard")
         self.project = project
         self._updating = False
-        self._sieves = load_sieves_catalog()
         self._last_d_min_mm = 1800.0
         self._build_ui()
         apply_card_shadow(self, "LIGHT")
@@ -116,13 +116,41 @@ class VesselCyclePanel(QFrame):
         vel_col.addWidget(self.vel_bar)
         grid.addWidget(vel_box, 0, 1)
 
-        # 2. Molecular Sieve Grade (Full width)
-        self.sieve_combo = QComboBox()
-        guard_combobox(self.sieve_combo, 160)
-        for s in self._sieves:
-            self.sieve_combo.addItem(s["label"], s["id"])
-        self.sieve_combo.currentIndexChanged.connect(self._on_input_changed)
-        grid.addWidget(make_field_box("Molecular Sieve Grade & Particle Size", self.sieve_combo), 1, 0, 1, 2)
+        # 2. Molecular Sieve Grade, Shape, Particle Size & Mix Particle Sizes
+        self.grade_combo = QComboBox()
+        guard_combobox(self.grade_combo, 120)
+        for grade_val, grade_lbl in (
+            ("3A", "3A (3 Å — Excludes H2S/CO2/HC)"),
+            ("4A", "4A (4 Å — General Dehydration)"),
+            ("5A", "5A (5 Å — Dehydration + Acid Gas)"),
+            ("13X", "13X (10 Å — Dehydration + Mercaptans)"),
+        ):
+            self.grade_combo.addItem(grade_lbl, grade_val)
+        self.grade_combo.currentIndexChanged.connect(self._on_input_changed)
+        grid.addWidget(make_field_box("Molecular Sieve Grade", self.grade_combo), 1, 0)
+
+        self.shape_combo = QComboBox()
+        guard_combobox(self.shape_combo, 120)
+        self.shape_combo.addItem("Beads", "Bead")
+        self.shape_combo.addItem("Pellets / Extrudates", "Pellet")
+        self.shape_combo.currentIndexChanged.connect(self._on_input_changed)
+        grid.addWidget(make_field_box("Particle Shape", self.shape_combo), 1, 1)
+
+        self.size_combo = QComboBox()
+        guard_combobox(self.size_combo, 120)
+        self.size_combo.addItem('1/8" (3.2 mm)', '1/8"')
+        self.size_combo.addItem('1/16" (1.6 mm)', '1/16"')
+        self.size_combo.currentIndexChanged.connect(self._on_input_changed)
+        grid.addWidget(make_field_box("Particle Size", self.size_combo), 2, 0)
+
+        self.mix_sizes_chk = QCheckBox('Mix particle sizes (1/8" + 1/16")')
+        self.mix_sizes_chk.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.mix_sizes_chk.setToolTip(
+            'Layered composite bed: 1/8" particles in Equilibrium Zone (lower ΔP) '
+            'and 1/16" particles in Mass Transfer Zone (shorter MTZ).'
+        )
+        self.mix_sizes_chk.toggled.connect(self._on_mix_sizes_toggled)
+        grid.addWidget(make_field_box("Bed Layering", self.mix_sizes_chk), 2, 1)
 
         # 3. Aging Factor & Adsorption Cycle Time
         self.aging_spin = QDoubleSpinBox()
@@ -133,7 +161,7 @@ class VesselCyclePanel(QFrame):
         age_badge = QLabel("0.65 = 3-5 yr")
         age_badge.setObjectName("unitBadge")
         age_group = make_merged_input_unit(self.aging_spin, age_badge)
-        grid.addWidget(make_field_box("Aging Factor", age_group), 2, 0)
+        grid.addWidget(make_field_box("Aging Factor", age_group), 3, 0)
 
         self.ads_time_spin = QDoubleSpinBox()
         strip_spinbox_buttons(self.ads_time_spin)
@@ -143,7 +171,7 @@ class VesselCyclePanel(QFrame):
         hr_badge = QLabel("hours")
         hr_badge.setObjectName("unitBadge")
         ads_group = make_merged_input_unit(self.ads_time_spin, hr_badge)
-        grid.addWidget(make_field_box("Adsorption Time", ads_group), 2, 1)
+        grid.addWidget(make_field_box("Adsorption Time", ads_group), 3, 1)
 
         # 4. Total Vessels & Parallel Online Adsorbers
         self.total_beds_spin = QSpinBox()
@@ -153,7 +181,7 @@ class VesselCyclePanel(QFrame):
         tot_badge = QLabel("vessels")
         tot_badge.setObjectName("unitBadge")
         tot_group = make_merged_input_unit(self.total_beds_spin, tot_badge)
-        grid.addWidget(make_field_box("Total Adsorbers", tot_group), 3, 0)
+        grid.addWidget(make_field_box("Total Adsorbers", tot_group), 4, 0)
 
         self.online_beds_spin = QSpinBox()
         strip_spinbox_buttons(self.online_beds_spin)
@@ -162,7 +190,7 @@ class VesselCyclePanel(QFrame):
         on_badge = QLabel("parallel")
         on_badge.setObjectName("unitBadge")
         on_group = make_merged_input_unit(self.online_beds_spin, on_badge)
-        grid.addWidget(make_field_box("Online Adsorbers", on_group), 3, 1)
+        grid.addWidget(make_field_box("Online Adsorbers", on_group), 4, 1)
 
         # 5. Hot Regeneration Gas Temperature & Regeneration Pressure
         self.regen_temp_spin = QDoubleSpinBox()
@@ -173,7 +201,7 @@ class VesselCyclePanel(QFrame):
         self.regen_temp_unit_label.setObjectName("unitBadge")
         self.regen_temp_spin.valueChanged.connect(self._on_input_changed)
         rt_group = make_merged_input_unit(self.regen_temp_spin, self.regen_temp_unit_label)
-        grid.addWidget(make_field_box("Hot Regen Gas Temp", rt_group), 4, 0)
+        grid.addWidget(make_field_box("Hot Regen Gas Temp", rt_group), 5, 0)
 
         self.regen_p_spin = QDoubleSpinBox()
         strip_spinbox_buttons(self.regen_p_spin)
@@ -183,16 +211,16 @@ class VesselCyclePanel(QFrame):
         self.regen_p_unit_label.setObjectName("unitBadge")
         self.regen_p_spin.valueChanged.connect(self._on_input_changed)
         rp_group = make_merged_input_unit(self.regen_p_spin, self.regen_p_unit_label)
-        grid.addWidget(make_field_box("Regen Gas Pressure", rp_group), 4, 1)
+        grid.addWidget(make_field_box("Regen Gas Pressure", rp_group), 5, 1)
 
         # 6. Auto Regen Pressure & Auto ASME Wall Toggles + Wall Thickness (mm / in UOM-aware)
         self.auto_regen_p_chk = ToggleSwitch("Auto Regen Pressure", checked=True)
         self.auto_regen_p_chk.toggled.connect(self._on_auto_toggled)
-        grid.addWidget(self.auto_regen_p_chk, 5, 0)
+        grid.addWidget(self.auto_regen_p_chk, 6, 0)
 
         self.auto_wall_chk = ToggleSwitch("Auto ASME Wall", checked=True)
         self.auto_wall_chk.toggled.connect(self._on_auto_toggled)
-        grid.addWidget(self.auto_wall_chk, 5, 1)
+        grid.addWidget(self.auto_wall_chk, 6, 1)
 
         self.wall_spin = QDoubleSpinBox()
         strip_spinbox_buttons(self.wall_spin)
@@ -202,12 +230,12 @@ class VesselCyclePanel(QFrame):
         self.wall_unit_label.setObjectName("unitBadge")
         self.wall_spin.valueChanged.connect(self._on_input_changed)
         wall_group = make_merged_input_unit(self.wall_spin, self.wall_unit_label)
-        grid.addWidget(make_field_box("Vessel Wall Thickness", wall_group), 6, 0)
+        grid.addWidget(make_field_box("Vessel Wall Thickness", wall_group), 7, 0)
 
         # 7. Fix #3: Auto Sub-Cycle Timing Toggle + Heating / Cooling Hours
         self.auto_subcycle_chk = ToggleSwitch("Auto Heat/Cool Split", checked=True)
         self.auto_subcycle_chk.toggled.connect(self._on_auto_toggled)
-        grid.addWidget(make_field_box("Sub-Cycle Mode", self.auto_subcycle_chk), 6, 1)
+        grid.addWidget(make_field_box("Sub-Cycle Mode", self.auto_subcycle_chk), 7, 1)
 
         self.heating_spin = QDoubleSpinBox()
         strip_spinbox_buttons(self.heating_spin)
@@ -217,7 +245,7 @@ class VesselCyclePanel(QFrame):
         heat_badge = QLabel("hr heat")
         heat_badge.setObjectName("unitBadge")
         heat_group = make_merged_input_unit(self.heating_spin, heat_badge)
-        grid.addWidget(make_field_box("Heating Step Duration", heat_group), 7, 0)
+        grid.addWidget(make_field_box("Heating Step Duration", heat_group), 8, 0)
 
         self.cooling_spin = QDoubleSpinBox()
         strip_spinbox_buttons(self.cooling_spin)
@@ -227,7 +255,7 @@ class VesselCyclePanel(QFrame):
         cool_badge = QLabel("hr cool")
         cool_badge.setObjectName("unitBadge")
         cool_group = make_merged_input_unit(self.cooling_spin, cool_badge)
-        grid.addWidget(make_field_box("Cooling Step Duration", cool_group), 7, 1)
+        grid.addWidget(make_field_box("Cooling Step Duration", cool_group), 8, 1)
 
         root.addLayout(grid)
 
@@ -250,9 +278,18 @@ class VesselCyclePanel(QFrame):
             self.diameter_spin.setDecimals(0 if is_metric else 2)
             self.diameter_spin.setValue(mm_to_unit(self.project.vessel_id_mm, d_unit))
 
-            s_idx = self.sieve_combo.findData(self.project.sieve_id)
-            if s_idx >= 0:
-                self.sieve_combo.setCurrentIndex(s_idx)
+            sieve = get_sieve_by_id(self.project.sieve_id)
+            g_idx = self.grade_combo.findData(sieve["sieve_type"])
+            if g_idx >= 0:
+                self.grade_combo.setCurrentIndex(g_idx)
+            sh_idx = self.shape_combo.findData(sieve["shape"])
+            if sh_idx >= 0:
+                self.shape_combo.setCurrentIndex(sh_idx)
+            sz_idx = self.size_combo.findData(sieve["nominal_size"])
+            if sz_idx >= 0:
+                self.size_combo.setCurrentIndex(sz_idx)
+            self.mix_sizes_chk.setChecked(self.project.mix_particle_sizes)
+            self.size_combo.setEnabled(not self.project.mix_particle_sizes)
 
             self.aging_spin.setValue(self.project.aging_factor)
             self.total_beds_spin.setValue(self.project.total_beds)
@@ -357,6 +394,12 @@ class VesselCyclePanel(QFrame):
         set_spin_readonly(self.cooling_spin, self.project.auto_subcycle_times)
         self.changed.emit()
 
+    def _on_mix_sizes_toggled(self, checked: bool) -> None:
+        if self._updating:
+            return
+        self.size_combo.setEnabled(not checked)
+        self._on_input_changed()
+
     def _on_input_changed(self) -> None:
         if self._updating:
             return
@@ -367,7 +410,13 @@ class VesselCyclePanel(QFrame):
         p_unit = "bar(g)" if is_metric else "psig"
 
         self.project.vessel_id_mm = unit_to_mm(self.diameter_spin.value(), d_unit)
-        self.project.sieve_id = str(self.sieve_combo.currentData())
+        grade = str(self.grade_combo.currentData())
+        shape = str(self.shape_combo.currentData())
+        mix_sizes = self.mix_sizes_chk.isChecked()
+        nominal_size = '1/8"' if mix_sizes else str(self.size_combo.currentData())
+        selected_sieve = find_sieve(grade, nominal_size, shape)
+        self.project.sieve_id = str(selected_sieve["id"])
+        self.project.mix_particle_sizes = mix_sizes
         self.project.aging_factor = self.aging_spin.value()
         self.project.adsorption_time_hr = self.ads_time_spin.value()
         self.project.regen_temperature_c = unit_to_c(self.regen_temp_spin.value(), t_unit)

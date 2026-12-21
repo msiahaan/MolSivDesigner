@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from molsiv_designer.data.custom_components import get_sieve_by_id
+from molsiv_designer.data.custom_components import get_layered_sieves
 from molsiv_designer.models.project import ProjectData
 from molsiv_designer.models.results import HydraulicsResult, SizingResult, ThermoResult
 from molsiv_designer.uom.converter import BAR_TO_PSI, M_TO_FT
@@ -52,10 +52,13 @@ def evaluate_hydraulics(
     sizing: SizingResult,
 ) -> HydraulicsResult:
     """Evaluate superficial velocity, Ergun bed pressure drop, V_max, and D_min."""
-    sieve = get_sieve_by_id(project.sieve_id)
+    ez_sieve, mtz_sieve = get_layered_sieves(project.sieve_id, project.mix_particle_sizes)
     n_online = max(1, int(project.online_beds))
-    ergun_b = float(sieve["ergun_b"])
-    ergun_c = float(sieve["ergun_c"])
+    l_bed = max(1e-6, sizing.total_bed_height_m)
+    f_ez = sizing.ez_height_m / l_bed
+    f_mtz = sizing.mtz_height_m / l_bed
+    ergun_b = f_ez * float(ez_sieve["ergun_b"]) + f_mtz * float(mtz_sieve["ergun_b"])
+    ergun_c = f_ez * float(ez_sieve["ergun_c"]) + f_mtz * float(mtz_sieve["ergun_c"])
 
     # Superficial velocity
     v_s_m_min = thermo.actual_flow_m3_h / (60.0 * n_online * sizing.bed_area_m2)

@@ -2,7 +2,7 @@
 ; Compile with: ISCC.exe packaging\molsiv_designer.iss
 
 #define MyAppName "MolSivDesigner"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.1"
 #define MyAppPublisher "ProcessEngineeringTools"
 #define MyAppDescription "Molecular Sieve Gas Dehydration Sizing Studio (GPSA Chapter 20)"
 #define MyAppExeName "MolSivDesigner.exe"
@@ -33,7 +33,7 @@ UninstallDisplayName={#MyAppName} {#MyAppVersion}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion=1.0.1.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} Setup
 VersionInfoProductName={#MyAppName}

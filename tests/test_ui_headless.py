@@ -144,6 +144,40 @@ def test_main_window_startup_metric_and_unit_switching(tmp_path: Path) -> None:
     win.vessel_panel._on_apply_dmin()
     assert win.last_result.hydraulics.velocity_utilization_pct <= 100.5
 
+    # 8b. Test separated Sieve Grade, Shape, Size, and Mix Particle Sizes checkbox
+    vp = win.vessel_panel
+    assert not vp.mix_sizes_chk.isChecked()
+    assert vp.size_combo.isEnabled()
+
+    vp.grade_combo.setCurrentIndex(vp.grade_combo.findData("3A"))
+    vp.shape_combo.setCurrentIndex(vp.shape_combo.findData("Pellet"))
+    vp.size_combo.setCurrentIndex(vp.size_combo.findData('1/16"'))
+    assert win.project.sieve_id == "3A_1_16_pellet"
+
+    # Single size: diagram should render unified BED zone (not split EZ/MTZ)
+    win.results_panel.vessel_diagram.repaint()
+    zone_ids_single = [z[0] for z in win.results_panel.vessel_diagram._interactive_zones]
+    assert "BED" in zone_ids_single
+    assert "EZ" not in zone_ids_single
+
+    # Enable Mix Particle Sizes: size_combo disables, diagram splits into EZ (1/8") and MTZ (1/16")
+    vp.mix_sizes_chk.setChecked(True)
+    assert win.project.mix_particle_sizes is True
+    assert not vp.size_combo.isEnabled()
+    assert win.project.sieve_id == "3A_1_8_pellet"
+    win.results_panel.vessel_diagram.repaint()
+    zone_ids_mixed = [z[0] for z in win.results_panel.vessel_diagram._interactive_zones]
+    assert "EZ" in zone_ids_mixed and "MTZ" in zone_ids_mixed
+    assert "BED" not in zone_ids_mixed
+
+    # Reset back to unchecked
+    vp.mix_sizes_chk.setChecked(False)
+    assert vp.size_combo.isEnabled()
+
+    # Verify window minimumSizeHint fits comfortably inside a 1280px screen after recalculation
+    app.processEvents()
+    assert win.minimumSizeHint().width() <= 1200
+
     # 9. Test PDF export
     pdf_file = tmp_path / "test_datasheet.pdf"
     from molsiv_designer.reports.exporter import export_datasheet_pdf

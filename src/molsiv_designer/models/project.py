@@ -68,6 +68,7 @@ class ProjectData:
     # 3. Vessel, Adsorbent & Cycle Configuration
     vessel_id_mm: float = 2100.0              # Internal vessel diameter D_i in mm (~6.89 ft)
     sieve_id: str = "4A_1_8_bead"             # Selected sieve from sieves.json
+    mix_particle_sizes: bool = False          # Layered bed: 1/8" in EZ + 1/16" in MTZ
     aging_factor: float = 0.65                # Default 0.65 (3-5 yr end-of-life capacity factor)
 
     total_beds: int = 2                       # Total number of adsorber vessels (e.g., 2 or 3)

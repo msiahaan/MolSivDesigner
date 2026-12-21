@@ -144,7 +144,7 @@ class CompositionPanel(QFrame):
 
         # 4. Add Custom Component Button
         action_row = QHBoxLayout()
-        self.add_comp_btn = QPushButton("+ Add Custom Component (Catalog / Kesler-Lee)")
+        self.add_comp_btn = QPushButton("+ Add Component (CoolProp / PyFluids / Kesler-Lee)")
         self.add_comp_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.add_comp_btn.clicked.connect(self._open_add_custom_component)
         action_row.addWidget(self.add_comp_btn)
@@ -197,7 +197,7 @@ class CompositionPanel(QFrame):
                 bg_c, fg_c = badge_map.get(comp.family, ("#334155", "#e2e8f0"))
                 badge = QLabel(comp.formula)
                 badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                badge.setFixedWidth(62)
+                badge.setFixedWidth(68)
                 badge.setStyleSheet(
                     f"background-color: {bg_c}; color: {fg_c}; border-radius: 6px; "
                     f"padding: 3px 4px; font-size: 8pt; font-weight: 800;"
@@ -207,7 +207,14 @@ class CompositionPanel(QFrame):
                 # Name + MW + Proportional Mole-% Bar
                 mid_col = QVBoxLayout()
                 mid_col.setSpacing(3)
-                tag = " • Custom" if comp.is_custom else ""
+                if comp.source == "coolprop":
+                    tag = " • CoolProp"
+                elif comp.source == "kesler_lee":
+                    tag = " • Kesler-Lee"
+                elif comp.is_custom:
+                    tag = " • Custom"
+                else:
+                    tag = ""
                 name_lbl = QLabel(f"{comp.name} <span style='color:{p.text_muted}; font-size:8pt;'>({comp.mw:.1f} g/mol{tag})</span>")
                 name_lbl.setTextFormat(Qt.TextFormat.RichText)
                 name_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -312,7 +319,8 @@ class CompositionPanel(QFrame):
                     QMessageBox.information(
                         self,
                         "Component Already Exists",
-                        f"Component '{new_comp.id}' is already in the list.",
+                        f"'{new_comp.name}' ({new_comp.id}) is already in the 16 standard components list. "
+                        f"Adjust its mole-% directly in the table above.",
                     )
                     return
             else:
