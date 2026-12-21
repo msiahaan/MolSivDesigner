@@ -180,6 +180,9 @@ jobs:
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
           cd release-assets
+          find . -mindepth 2 -type f -exec mv -f {} . \;
+          find . -mindepth 1 -type d -empty -delete
+          rm -f SHA256SUMS.txt
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
