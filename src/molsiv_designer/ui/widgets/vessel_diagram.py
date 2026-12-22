@@ -257,7 +257,8 @@ class VesselDiagramWidget(QWidget):
 
         avail_bed_px = max(80.0, vh - (h_top_free + h_top_ball + h_bot_ball + h_bot_free))
         bed_total_m = max(0.05, sizing.total_bed_height_m)
-        h_ez = max(40.0, avail_bed_px * (sizing.ez_height_m / bed_total_m))
+        top_layer_m = sizing.layer_1_8_height_m if is_mixed else sizing.ez_height_m
+        h_ez = max(40.0, avail_bed_px * (top_layer_m / bed_total_m))
         h_mtz = max(28.0, avail_bed_px - h_ez)
         if h_ez + h_mtz > avail_bed_px:
             scale = avail_bed_px / (h_ez + h_mtz)
@@ -295,9 +296,9 @@ class VesselDiagramWidget(QWidget):
                 (
                     "EZ",
                     r_ez,
-                    f"1/8\" Particles Layer (EZ): Height = {sizing.ez_height_m:.2f} m ({sizing.ez_height_m * M_TO_FT:.2f} ft) • "
-                    f"Sieve Mass = {sizing.sieve_mass_ez_kg:,.0f} kg ({sizing.sieve_mass_ez_kg * KG_TO_LB:,.0f} lb) • "
-                    f"Effective Capacity = {sizing.effective_capacity_wt_frac * 100:.2f} wt%",
+                    f"1/8\" Particles Layer (Top): Height = {sizing.layer_1_8_height_m:.2f} m ({sizing.layer_1_8_height_m * M_TO_FT:.2f} ft) • "
+                    f"Sieve Mass = {sizing.layer_1_8_mass_kg:,.0f} kg ({sizing.layer_1_8_mass_kg * KG_TO_LB:,.0f} lb) • "
+                    f"Remainder of total bed mass above 2.5 × MTZ 1/16\" layer",
                 )
             )
             y_cur += h_ez
@@ -321,9 +322,9 @@ class VesselDiagramWidget(QWidget):
                 (
                     "MTZ",
                     r_mtz,
-                    f"1/16\" Particles Layer (MTZ): Height = {sizing.mtz_height_m:.2f} m ({sizing.mtz_height_m * M_TO_FT:.2f} ft) • "
-                    f"Sieve Mass = {sizing.sieve_mass_mtz_kg:,.0f} kg ({sizing.sieve_mass_mtz_kg * KG_TO_LB:,.0f} lb) • "
-                    f"GPSA Eq. 20-16 (f_spec = {sizing.mtz_spec_factor:.2f})",
+                    f"1/16\" Particles Layer (Bottom, 2.5 × MTZ): Height = {sizing.layer_1_16_height_m:.2f} m ({sizing.layer_1_16_height_m * M_TO_FT:.2f} ft) • "
+                    f"Sieve Mass = {sizing.layer_1_16_mass_kg:,.0f} kg ({sizing.layer_1_16_mass_kg * KG_TO_LB:,.0f} lb) • "
+                    f"2.5 × {sizing.sieve_mass_mtz_kg:,.0f} kg MTZ",
                 )
             )
             y_cur += h_mtz
@@ -369,8 +370,8 @@ class VesselDiagramWidget(QWidget):
             d_txt = f"D_i = {self._project.vessel_id_mm:.0f} mm"
             l_tt_txt = f"L_T-T = {sizing.tangent_to_tangent_m:.2f} m"
             l_bed_txt = f"L_bed = {sizing.total_bed_height_m:.2f} m"
-            ez_txt = f"1/8\" PARTICLES (TOP)\n{sizing.ez_height_m:.2f} m  •  {sizing.sieve_mass_ez_kg:,.0f} kg"
-            mtz_txt = f"1/16\" PARTICLES (BOTTOM)\n{sizing.mtz_height_m:.2f} m  •  {sizing.sieve_mass_mtz_kg:,.0f} kg"
+            ez_txt = f"1/8\" PARTICLES (TOP)\n{sizing.layer_1_8_height_m:.2f} m  •  {sizing.layer_1_8_mass_kg:,.0f} kg"
+            mtz_txt = f"1/16\" PARTICLES (BOTTOM)\n{sizing.layer_1_16_height_m:.2f} m  •  {sizing.layer_1_16_mass_kg:,.0f} kg"
             bed_txt = f"{sieve['sieve_type']} {sieve['nominal_size']} {shape_plural}\n{sizing.total_bed_height_m:.2f} m  •  {sizing.total_sieve_per_bed_kg:,.0f} kg"
             feed_card_lines = [
                 f"Pressure: {self._project.feed_pressure_barg:.1f} bar(g)   •   Temp: {self._project.feed_temperature_c:.1f} °C",
@@ -393,8 +394,8 @@ class VesselDiagramWidget(QWidget):
             d_txt = f"D_i = {d_ft:.2f} ft ({d_in:.0f} in)"
             l_tt_txt = f"L_T-T = {sizing.tangent_to_tangent_m * M_TO_FT:.2f} ft"
             l_bed_txt = f"L_bed = {sizing.total_bed_height_m * M_TO_FT:.2f} ft"
-            ez_txt = f"1/8\" PARTICLES (TOP)\n{sizing.ez_height_m * M_TO_FT:.2f} ft  •  {sizing.sieve_mass_ez_kg * KG_TO_LB:,.0f} lb"
-            mtz_txt = f"1/16\" PARTICLES (BOTTOM)\n{sizing.mtz_height_m * M_TO_FT:.2f} ft  •  {sizing.sieve_mass_mtz_kg * KG_TO_LB:,.0f} lb"
+            ez_txt = f"1/8\" PARTICLES (TOP)\n{sizing.layer_1_8_height_m * M_TO_FT:.2f} ft  •  {sizing.layer_1_8_mass_kg * KG_TO_LB:,.0f} lb"
+            mtz_txt = f"1/16\" PARTICLES (BOTTOM)\n{sizing.layer_1_16_height_m * M_TO_FT:.2f} ft  •  {sizing.layer_1_16_mass_kg * KG_TO_LB:,.0f} lb"
             bed_txt = f"{sieve['sieve_type']} {sieve['nominal_size']} {shape_plural}\n{sizing.total_bed_height_m * M_TO_FT:.2f} ft  •  {sizing.total_sieve_per_bed_kg * KG_TO_LB:,.0f} lb"
             feed_card_lines = [
                 f"Pressure: {self._project.feed_pressure_barg * BAR_TO_PSI:.0f} psig   •   Temp: {c_to_unit(self._project.feed_temperature_c, '°F'):.1f} °F",

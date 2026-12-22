@@ -8,7 +8,7 @@ Every change you make to operating conditions, gas composition, vessel geometry,
 
 ## Table of Contents
 
-1. [Launching the Application](#1-launching-the-application)
+1. [Launching & Installing the Application](#1-launching--installing-the-application)
 2. [Workspace & Navigation Overview](#2-workspace--navigation-overview)
 3. [Step-by-Step Sizing Workflow](#3-step-by-step-sizing-workflow)
    - [Step 1: Feed Gas & Moisture Specification](#step-1-feed-gas--moisture-specification)
@@ -17,18 +17,31 @@ Every change you make to operating conditions, gas composition, vessel geometry,
    - [Step 4: Thermal Regeneration & Mechanical Wall Sizing](#step-4-thermal-regeneration--mechanical-wall-sizing)
 4. [Reading the Results Dashboard & 2D Vessel Blueprint](#4-reading-the-results-dashboard--2d-vessel-blueprint)
 5. [Inspecting Step-by-Step Equations & Datasheet Preview](#5-inspecting-step-by-step-equations--datasheet-preview)
-6. [Worked Example Walkthrough (`dehydration_case_1.msiv`)](#6-worked-example-walkthrough-dehydration_case_1msiv)
+6. [Worked Example Walkthrough (`cases/dehydration_case_1.msiv`)](#6-worked-example-walkthrough-casesdehydration_case_1msiv)
 7. [Troubleshooting Guide: All 9 Design Validation Alerts](#7-troubleshooting-guide-all-9-design-validation-alerts)
 8. [Saving Projects & Exporting Process Datasheets](#8-saving-projects--exporting-process-datasheets)
 
 ---
 
-## 1. Launching the Application
+## 1. Launching & Installing the Application
 
+### Option A: Packaged Desktop Releases (Windows & macOS)
+Pre-built installers and portable bundles are available from the project's GitHub Releases (or `dist/` when built locally):
+* **Windows Installer (`MolSivDesigner-<version>-Setup.exe`)**: Standard setup wizard supporting per-user or all-users installation, Start Menu / Desktop shortcuts, `.msiv` file association (double-click any `.msiv` file to open it directly), and bundled sample cases.
+* **Windows Portable (`MolSivDesigner-Portable.exe`)**: Single-file standalone Windows executable requiring no installation.
+* **macOS Apple Silicon (`MolSivDesigner-<version>-macOS-arm64.dmg` or `-Portable.zip`)**: Drag `MolSivDesigner.app` into `/Applications` (or run directly from the unzipped portable bundle).
+
+### Option B: Running from Source
 From the project root directory, run the application using the configured virtual environment:
 
 ```powershell
 .venv\Scripts\python.exe main.py
+```
+
+You can also pass a `.msiv` project file path on the command line to open it on startup:
+
+```powershell
+.venv\Scripts\python.exe main.py cases\dehydration_case_1.msiv
 ```
 
 The main window opens maximized and loads a default sweet natural gas cryogenic dehydration case (`65.0 bar(g)`, `35.0 °C`, `110,000 Sm³/h`, `0.1 ppmv` product moisture specification).
@@ -40,7 +53,7 @@ The main window opens maximized and loads a default sweet natural gas cryogenic 
 The interface is organized into three primary regions:
 
 ### A. Top Navigation Bar
-* **Theme Switcher (`🌙 Dark Mode` / `☀ Light Mode`)**: Toggles the entire application, including the 2D CAD vessel schematic and open dialogs, between high-contrast Light Mode and Dark Mode.
+* **Theme Switcher (`🌙 Dark` / `☀ Light`)**: Toggles the entire application, including the 2D CAD vessel schematic and open dialogs, between high-contrast Light Mode and Dark Mode.
 * **Global Unit System Switcher**: Converts all inputs, badges, schematic callouts, and KPI cards in place between:
   * **Metric Engineering (Default)**: `bar(g)`, `°C`, `Sm³/h (15°C)`, `mm`, `m`, `kg`, `mg/Sm³`, `ppmv`, `kW`.
   * **US Field Units**: `psig`, `°F`, `MMSCFD (60°F)`, `ft`, `in`, `lb`, `lb/MMscf`, `ppmv`, `MMBtu/hr`.
@@ -48,7 +61,8 @@ The interface is organized into three primary regions:
   * **`New`**: Resets all parameters to the default baseline project.
   * **`Open`**: Loads a saved `.msiv` or `.json` project file.
   * **`Save`**: Saves the current project state (including any user-defined custom gas components) to a `.msiv` or `.json` file.
-* **`Detailed Calculations ↗`**: Opens a multi-tab window containing all intermediate GPSA Chapter 20 calculation factors, equations, dual-unit tables, and a live Process Datasheet preview.
+* **`📖 User Guide`**: Opens this formatted User Guide & Engineering Manual in a searchable reader window.
+* **`Calculations ↗`** *(also accessible via **`View Detailed Calculations ↗`** above the schematic)*: Opens a multi-tab window containing all intermediate GPSA Chapter 20 calculation factors, equations, dual-unit tables, and a live Process Datasheet preview.
 * **`Export PDF`**: Exports a formatted **Process Sizing Datasheet** as a printable A4 `.pdf` document (or standalone `.html` file).
 
 ### B. Left Input Sidebar (Segmented Tabs)
@@ -115,19 +129,27 @@ Return to **`⚡ 1. Process & Vessel Setup`** and configure the lower **Vessel, 
   * **Red (`> 100% of V_max`)**: Vessel is undersized ($D_i < D_{min}$); risks bed attrition or high pressure drop.
 * **One-Click `⚡ Auto D_min` Button**: Click **`⚡ Auto D_min`** in the top-right corner of the card to automatically snap $D_i$ to the recommended minimum internal diameter rounded up to the next `50 mm` standard manufacturing increment.
 
-#### 2. Molecular Sieve Grade & Particle Size Selection
-Choose from **11 industrial molecular sieve grades** in the dropdown. Use the table below to select the appropriate sieve type and particle size for your service:
+#### 2. Molecular Sieve Grade, Shape, Particle Size & Bed Layering
+Select your adsorbent using the three structured dropdowns and optional **Bed Layering** checkbox (**16 industrial molecular sieve grades** covering all `4 grades × 2 shapes × 2 particle sizes`):
+* **Molecular Sieve Grade**: `Type 3A`, `Type 4A`, `Type 5A`, or `Type 13X`
+* **Particle Shape**: `Beads` or `Pellets / Extrudates`
+* **Particle Size**: `1/8" (3.2 mm)` or `1/16" (1.6 mm)`
+* **Bed Layering (`Mix particle sizes (1/8" + 1/16")`)**: Check this option to design a **dual-layer composite bed** using **`1/8"` particles on top** (bulk Equilibrium Zone) and **`1/16"` particles on the bottom** (Mass Transfer Zone polish layer).
+  * The bottom `1/16"` layer is sized to **`2.5 × MTZ`** (`min(total sieve per bed, 2.5 × M_MTZ)`), and the top `1/8"` layer takes the remaining sieve mass.
+  * This configuration achieves the shorter Mass Transfer Zone of `1/16"` particles while keeping overall bed pressure drop significantly lower than a full `1/16"` bed. When checked, the Particle Size dropdown locks to `1/8" (3.2 mm)` as the base grade.
+
+Use the table below to select the appropriate sieve type for your service:
 
 | Sieve Type | Pore Size | Particle Options | Recommended Service & Engineering Notes |
 | :---: | :---: | :---: | :--- |
 | **Type 4A** | `4 Å` | `1/8" (3.2 mm)` Beads or Pellets<br>`1/16" (1.6 mm)` Beads or Pellets | **Standard General-Purpose Dehydration:** Highest water capacity (`21.5–22.0 wt%` fresh) for sweet natural gas with minimal $\text{H}_2\text{S}$. |
-| **Type 3A** | `3 Å` | `1/8" (3.2 mm)` Beads or Pellets<br>`1/16" (1.6 mm)` Beads | **Sour Gas ($\text{H}_2\text{S} + \text{CO}_2$) & Cracked Gas / Olefins:** The small `3 Å` pore admits $\text{H}_2\text{O}$ (`2.8 Å`) while excluding $\text{H}_2\text{S}$, $\text{CO}_2$, and hydrocarbons—**preventing Carbonyl Sulfide ($\text{COS}$) formation** ($\text{H}_2\text{S} + \text{CO}_2 \rightleftharpoons \text{COS} + \text{H}_2\text{O}$) and coking. |
-| **Type 5A** | `5 Å` | `1/8" (3.2 mm)` Beads<br>`1/16" (1.6 mm)` Beads | **Simultaneous Dehydration & Light Acid Gas Removal:** Co-adsorbs water along with $\text{H}_2\text{S}$, $\text{CO}_2$, and methyl/ethyl mercaptans. |
-| **Type 13X** | `10 Å` | `1/8" (3.2 mm)` Beads<br>`1/16" (1.6 mm)` Beads | **Simultaneous Dehydration & Heavy Mercaptan / Aromatics Removal:** Large `10 Å` pore (`24.0 wt%` fresh water capacity) used when heavy sulfur compounds must be co-adsorbed. |
+| **Type 3A** | `3 Å` | `1/8" (3.2 mm)` Beads or Pellets<br>`1/16" (1.6 mm)` Beads or Pellets | **Sour Gas ($\text{H}_2\text{S} + \text{CO}_2$) & Cracked Gas / Olefins:** The small `3 Å` pore admits $\text{H}_2\text{O}$ (`2.8 Å`) while excluding $\text{H}_2\text{S}$, $\text{CO}_2$, and hydrocarbons—**preventing Carbonyl Sulfide ($\text{COS}$) formation** ($\text{H}_2\text{S} + \text{CO}_2 \rightleftharpoons \text{COS} + \text{H}_2\text{O}$) and coking. |
+| **Type 5A** | `5 Å` | `1/8" (3.2 mm)` Beads or Pellets<br>`1/16" (1.6 mm)` Beads or Pellets | **Simultaneous Dehydration & Light Acid Gas Removal:** Co-adsorbs water along with $\text{H}_2\text{S}$, $\text{CO}_2$, and methyl/ethyl mercaptans. |
+| **Type 13X** | `10 Å` | `1/8" (3.2 mm)` Beads or Pellets<br>`1/16" (1.6 mm)` Beads or Pellets | **Simultaneous Dehydration & Heavy Mercaptan / Aromatics Removal:** Large `10 Å` pore (`24.0 wt%` fresh water capacity) used when heavy sulfur compounds must be co-adsorbed. |
 
 > **Bead vs. Pellet & `1/8"` vs. `1/16"` Tip:**
 > * **`1/8" (3.2 mm)`** particles have lower pressure drop per meter of bed and are the primary bulk fill for most vessels.
-> * **`1/16" (1.6 mm)`** particles cut the Mass Transfer Zone ($L_{MTZ}$) height in half ($Z_{ref} = 0.259\text{ m}$ vs. $0.518\text{ m}$), which is useful in short beds or ultra-tight product specs, at the cost of roughly $2.5\times$ higher specific pressure drop ($\Delta P/L$).
+> * **`1/16" (1.6 mm)`** particles cut the Mass Transfer Zone ($L_{MTZ}$) height in half ($Z_{ref} = 0.259\text{ m}$ vs. $0.518\text{ m}$), which is useful in short beds or ultra-tight product specs, at the cost of roughly $2.5\times$ higher specific pressure drop ($\Delta P/L$). Enable **`Mix particle sizes (1/8" + 1/16")`** to get the best of both worlds.
 
 #### 3. Aging Factor & Cycle Timing
 * **Aging Factor ($f_{age}$)**: Accounts for hydrothermal crystalline loss and carbonaceous fouling over the multi-year service life of the bed (`Range: 0.35 – 1.00`):
@@ -179,8 +201,8 @@ At the top of the right-hand dashboard, four KPI cards summarize the active desi
 The lower canvas renders a proportional cross-section of a single adsorber vessel:
 * **Interactive Hover Tooltips**: Move your mouse cursor over any internal layer in the vessel schematic to highlight that zone and view a tooltip with exact engineering metrics:
   * **Top Inert Ceramic Support Layer (`150 mm`)**: Protects the top of the molecular sieve bed against inlet gas jet momentum and any entrained mist.
-  * **Blue Equilibrium Zone (`EZ`)**: Shows $L_{EZ}$, sieve mass in the equilibrium zone, and effective water capacity ($\text{wt\%}$).
-  * **Amber Mass Transfer Zone (`MTZ`)**: Shows $L_{MTZ}$, sieve mass in the mass-transfer front, and the GPSA Eq. 20-16 specification modifier ($f_{spec}$).
+  * **Unified Active Sieve Bed (`Mix particle sizes` OFF)**: Displays a single blue bed zone with total active height ($L_{bed}$), sieve mass, $L_{EZ} / L_{MTZ}$ breakdown, and effective water capacity ($\text{wt\%}$).
+  * **Dual-Layer Composite Bed (`Mix particle sizes` ON)**: Displays **Blue `1/8" PARTICLES (TOP)`** above **Amber `1/16" PARTICLES (BOTTOM, 2.5 × MTZ)`**, with individual hover tooltips showing each layer's height and sieve mass.
   * **Bottom Inert Ceramic Support Layer (`150 mm`)**: Supports the molecular sieve above the bottom outlet support grid.
 * **Left-Side CAD Dimension Lines**: Shows both the overall vessel tangent-to-tangent height ($L_{T-T}$, which includes $L_{bed} + 0.30\text{ m}$ ceramic support balls $+ \text{inlet/outlet freeboard}$) and the active sieve bed height ($L_{bed}$).
 * **Right-Side Stream Callout Cards**:
@@ -194,22 +216,22 @@ The lower canvas renders a proportional cross-section of a single adsorber vesse
 
 Click **`Detailed Calculations ↗`** in the top navbar (or **`View Detailed Calculations ↗`** above the vessel schematic) to open the **Detailed Engineering Calculations** dialog. It contains four tabs:
 
-1. **`1. Adsorption Bed Sizing & Factors`**: Displays side-by-side Metric Engineering and US Field values for saturated water content, water load per bed, fresh capacity ($Cap_{fresh}$), aging factor ($f_{age}$), temperature factor ($C_T$, GPSA Fig. 20-88), saturation factor ($C_{SS}$, GPSA Fig. 20-87), co-adsorption factor ($f_{coads}$), effective capacity ($Cap_{eff}$), Equilibrium Zone ($M_{EZ}, L_{EZ}$), Mass Transfer Zone ($L_{MTZ}, M_{MTZ}$, GPSA Eq. 20-16), and $L_{T-T}$.
-2. **`2. Hydraulics & Ergun Equation`**: Shows Peng-Robinson EOS compressibility ($Z$ and $Z_{std}$), pseudocritical properties ($T_{pc}, P_{pc}$ with Wichert-Aziz sour gas adjustment), Lee-Gonzalez-Eakin viscosity ($\mu$), superficial velocity ($v_s$), maximum velocity ($v_{max}$), minimum diameter ($D_{min}$), modified Ergun specific pressure drop ($\Delta P/L$, GPSA Eq. 20-12 with particle constants $B$ and $C$), clean bed $\Delta P_{bed}$, and $1.40\times$ fouled end-of-run $\Delta P$.
+1. **`1. Adsorption Bed Sizing & Factors`**: Displays side-by-side Metric Engineering and US Field values for saturated water content, water load per bed, fresh capacity ($Cap_{fresh}$), aging factor ($f_{age}$), temperature factor ($C_T$, GPSA Fig. 20-88), saturation factor ($C_{SS}$, GPSA Fig. 20-87), co-adsorption factor ($f_{coads}$), effective capacity ($Cap_{eff}$), Equilibrium Zone ($M_{EZ}, L_{EZ}$), Mass Transfer Zone ($L_{MTZ}, M_{MTZ}$, GPSA Eq. 20-16), and $L_{T-T}$. When **`Mix particle sizes (1/8" + 1/16")`** is enabled, it also reports the `1/8"` top layer and `1/16"` bottom layer (`2.5 × MTZ`) heights and masses.
+2. **`2. Hydraulics & Ergun Equation`**: Shows Peng-Robinson EOS compressibility ($Z$ and $Z_{std}$), pseudocritical properties ($T_{pc}, P_{pc}$ with Wichert-Aziz sour gas adjustment), Lee-Gonzalez-Eakin viscosity ($\mu$), superficial velocity ($v_s$), maximum velocity ($v_{max}$), minimum diameter ($D_{min}$), modified Ergun specific pressure drop ($\Delta P/L$, GPSA Eq. 20-12 with height-weighted particle constants $B$ and $C$ for mixed beds), clean bed $\Delta P_{bed}$, and $1.40\times$ fouled end-of-run $\Delta P$.
 3. **`3. Thermal Regeneration & Heat Duty`**: Lists the offline regeneration window breakdown, ASME vessel steel mass (cylindrical shell + two 2:1 elliptical heads), the 4 heat duty terms—water desorption heat ($Q_w$, GPSA Eq. 20-17), sieve sensible heat ($Q_{si}$, GPSA Eq. 20-18), steel sensible heat ($Q_{st}$, GPSA Eq. 20-19), and $10\%$ heat loss ($Q_{hl}$, GPSA Eq. 20-20)—total heater duty with the **$2.5\times$ Trachsel heat-transfer factor** (GPSA Eq. 20-21), required regeneration gas flowrate, and upward channeling check ($\Delta P/L \ge 0.010\text{ psi/ft}$).
 4. **`4. Process Datasheet Preview`**: Renders a live preview of the printable engineering datasheet before exporting to PDF or HTML.
 
 ---
 
-## 6. Worked Example Walkthrough (`dehydration_case_1.msiv`)
+## 6. Worked Example Walkthrough (`cases/dehydration_case_1.msiv`)
 
-The repository includes a sample project file, **[dehydration_case_1.msiv](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/dehydration_case_1.msiv)**, representing a **3-bed natural gas dehydration unit (`2 Online / 1 Regenerating`)** operating at `50.0 bar(g)` and `20.0 °C`.
+The repository includes a sample project file, **[cases/dehydration_case_1.msiv](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/cases/dehydration_case_1.msiv)**, representing a **3-bed natural gas dehydration unit (`2 Online / 1 Regenerating`)** operating at `50.0 bar(g)` and `20.0 °C`.
 
 Follow these steps to load, inspect, and verify the case:
 
 ### Step 1: Open the Project File
 1. Click **`Open`** in the top navigation bar.
-2. Select **[dehydration_case_1.msiv](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/dehydration_case_1.msiv)** from the project root directory.
+2. Select **[cases/dehydration_case_1.msiv](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/cases/dehydration_case_1.msiv)** from the `cases/` directory.
 
 ### Step 2: Verify the Loaded Inputs
 Once loaded, confirm the input parameters in **`⚡ 1. Process & Vessel Setup`**:
@@ -219,7 +241,7 @@ Once loaded, confirm the input parameters in **`⚡ 1. Process & Vessel Setup`**
 * **Moisture Basis**: `Water Saturated` (`100.0% Sat.`) → Calculated inlet moisture = **`463.1 mg/Sm³`** (`607.8 ppmv` / `28.85 lb/MMscf`)
 * **Product Water Spec**: `0.100 ppmv` (`0.0762 mg/Sm³`)
 * **Internal Vessel ID ($D_i$)**: `1750 mm` (`5.74 ft`)
-* **Molecular Sieve Grade**: `4A — 1/8" Beads (3.2 mm)` with Aging Factor `0.65`
+* **Molecular Sieve Selection**: `Type 4A` • `Beads` • `1/8" (3.2 mm)` (`Mix particle sizes` unchecked) with Aging Factor `0.65`
 * **Adsorber Lineup & Cycle**: `3 Total Adsorbers`, `2 Online Adsorbers (parallel)`, `16.0 hours` adsorption time
 * **Regeneration Setup**: `290 °C` hot gas inlet temperature, `Auto Regen Pressure` ON (`17.5 bar(g)`), `Auto ASME Wall` ON (`38.7 mm`), `Auto Heat/Cool Split` ON (`4.50 hr` heating / `3.00 hr` cooling out of an `8.00 hr` offline regeneration window)
 
@@ -258,7 +280,7 @@ Whenever a process or mechanical parameter falls outside GPSA Chapter 20 best-pr
 | **2. High Total Clean-Bed Pressure Drop**<br>*(Hydraulics)* | `WARNING` | Clean bed $\Delta P_{bed} > 0.55\text{ bar}$ (`> 8.0 psi`) | As sieve ages and accumulates fines ($1.40\times$ fouling factor), end-of-run $\Delta P$ may exceed `0.77 bar (11+ psi)`, increasing compression costs or risking support grid overload. | Increase **Internal Vessel ID ($D_i$)** (which lowers both velocity and bed height), switch from `1/16"` to `1/8"` sieve beads, or shorten **Adsorption Time**. |
 | **3A. Low Bed L/D Ratio (< 1.0) — Maldistribution Risk**<br>*(Bed Geometry)* | `WARNING` | Active sieve bed $L_{bed} / D_i < 1.0$ | Shallow, wide beds suffer from poor gas flow distribution and channeling, leading to premature moisture breakthrough before the EZ is fully utilized. | Reduce **Internal Vessel ID ($D_i$)** (while keeping $D_i \ge D_{min}$) or increase **Adsorption Time** (e.g., from `8 hr` to `12–16 hr`) to deepen the Equilibrium Zone. |
 | **3B. High Bed L/D Ratio (> 4.5)**<br>*(Bed Geometry)* | `WARNING` | Active sieve bed $L_{bed} / D_i > 4.5$ | Tall, slender beds create high total pressure drop and require expensive, tall pressure vessels. | Increase **Internal Vessel ID ($D_i$)**, shorten **Adsorption Time**, or add a parallel online adsorber (`3 Total / 2 Online`). |
-| **4. COS Formation Risk with 4A/5A Sieve in $\text{H}_2\text{S} + \text{CO}_2$ Service**<br>*(Adsorbent)* | `WARNING` | Feed contains both $\text{H}_2\text{S}$ (`> 10 ppmv`) and $\text{CO}_2$ (`> 100 ppmv`) while **Type 4A** or **Type 5A** sieve is selected | `4A` and `5A` pores admit both $\text{H}_2\text{S}$ and $\text{CO}_2$ and catalytically convert them into **Carbonyl Sulfide ($\text{COS}$)** plus water ($\text{H}_2\text{S} + \text{CO}_2 \rightleftharpoons \text{COS} + \text{H}_2\text{O}$), causing product sulfur/moisture off-spec. | Change **Molecular Sieve Grade** to **Type 3A** (`3A — 1/8" Beads` or `3A — 1/16" Beads`). The `3 Å` pore excludes $\text{H}_2\text{S}$ and $\text{CO}_2$, preventing $\text{COS}$ formation. |
+| **4. COS Formation Risk with 4A/5A Sieve in $\text{H}_2\text{S} + \text{CO}_2$ Service**<br>*(Adsorbent)* | `WARNING` | Feed contains both $\text{H}_2\text{S}$ (`> 10 ppmv`) and $\text{CO}_2$ (`> 100 ppmv`) while **Type 4A** or **Type 5A** sieve is selected | `4A` and `5A` pores admit both $\text{H}_2\text{S}$ and $\text{CO}_2$ and catalytically convert them into **Carbonyl Sulfide ($\text{COS}$)** plus water ($\text{H}_2\text{S} + \text{CO}_2 \rightleftharpoons \text{COS} + \text{H}_2\text{O}$), causing product sulfur/moisture off-spec. | Change **Molecular Sieve Grade** to **Type 3A** (`1/8"` or `1/16"`, Beads or Pellets). The `3 Å` pore excludes $\text{H}_2\text{S}$ and $\text{CO}_2$, preventing $\text{COS}$ formation. |
 | **5. Feed Water Content Exceeds 100% Saturation (Free Liquid Water Present)**<br>*(Thermo)* | `ERROR` | Manual inlet water content $> 100.5\%$ of calculated saturation at Feed $P, T$ | Direct contact with free liquid water droplets shatters molecular sieve beads via rapid exothermic hydration (decrepitation). | Enable **`Assume Feed Gas is Water Saturated`**, reduce manual inlet water content below saturation, or install an upstream inlet separator/coalescer. |
 | **6. High Feed Gas Temperature Reduces Sieve Capacity**<br>*(Thermo)* | `WARNING` | **Feed Temperature** $> 50.0\text{ °C}$ (`> 122 °F`) | Above `50 °C`, saturated feed water content rises sharply while the sieve temperature capacity factor ($C_T$) drops significantly, requiring much larger beds. | Add or optimize an upstream feed gas cooler (plus knockout separator) to cool the inlet gas to `25–38 °C`. |
 | **7. Regeneration Temperature Below Recommended Minimum for Product Spec**<br>*(Regeneration)* | `WARNING` | **Hot Regen Gas Temp** $< T_{regen, min}$ (`285 °C` for `≤ 0.1 ppmv`, `260 °C` for `≤ 1.0 ppmv`, capped at `260 °C` for Type `3A`) | Insufficient thermal regeneration leaves residual water loading on the bottom of the bed (the MTZ outlet), preventing the bed from achieving ultra-low moisture specs during the next adsorption cycle. | Increase **Hot Regen Gas Temp** to at least the recommended minimum temperature shown in the alert message. |

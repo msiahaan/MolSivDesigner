@@ -1,6 +1,6 @@
 # MolSivDesigner — Developer Guide & Technical Architecture Reference
 
-This document provides a complete code-level and mathematical reference for **MolSivDesigner**. It explains the software architecture, data flow, canonical unit conventions, and every function and method in the application—with an in-depth algorithmic and mathematical breakdown of all **non-UX core engineering functions** (`engine/`, `models/`, `uom/`, `data/`, and `reports/`), followed by a complete method-by-method reference for the **PySide6 UI layer** (`ui/`).
+This document provides a complete code-level and mathematical reference for **MolSivDesigner**. It explains the software architecture, data flow, canonical unit conventions, and every function and method in the application—with an in-depth algorithmic and mathematical breakdown of all **non-UX core engineering functions** (`engine/`, `models/`, `uom/`, `data/`, `reports/`, and `resources.py`), followed by a complete method-by-method reference for the **PySide6 UI layer** (`ui/`) and the **packaging/CI pipeline** (`packaging/`, `.github/`).
 
 ---
 
@@ -18,7 +18,7 @@ This document provides a complete code-level and mathematical reference for **Mo
    - [3.1 Gas Component Model & Kesler-Lee Estimator (`models/component.py`)](#31-gas-component-model--kesler-lee-estimator-modelscomponentpy)
    - [3.2 Project State & `.msiv` Serialization (`models/project.py`)](#32-project-state--msiv-serialization-modelsprojectpy)
    - [3.3 Calculation Output Dataclasses (`models/results.py`)](#33-calculation-output-dataclasses-modelsresultspy)
-4. [Catalog & Adsorbent Database Loader (`src/molsiv_designer/data/`)](#4-catalog--adsorbent-database-loader-srcmolsiv_designerdata)
+4. [Catalog, CoolProp & Resource Loaders (`src/molsiv_designer/data/` & `resources.py`)](#4-catalog-coolprop--resource-loaders-srcmolsiv_designerdata--resourcespy)
 5. [Bi-Directional Unit of Measure (UOM) Engine (`src/molsiv_designer/uom/converter.py`)](#5-bi-directional-unit-of-measure-uom-engine-srcmolsiv_designeruomconverterpy)
 6. [Datasheet Report Renderer & PDF Exporter (`src/molsiv_designer/reports/exporter.py`)](#6-datasheet-report-renderer--pdf-exporter-srcmolsiv_designerreportsexporterpy)
 7. [UI Layer & Entry Point Method Reference (`main.py` & `src/molsiv_designer/ui/`)](#7-ui-layer--entry-point-method-reference-mainpy--srcmolsiv_designerui)
@@ -32,15 +32,28 @@ This document provides a complete code-level and mathematical reference for **Mo
 
 ```text
 MolSivDesigner/
-├── main.py                                    # Application entry point (QApplication + MainWindow)
-├── pyproject.toml                             # Build metadata, dependencies, pytest config
+├── main.py                                    # Application entry point (QApplication, CLI args, --smoke-test, MainWindow)
+├── pyproject.toml                             # Build metadata (v1.0.1), CoolProp/pyfluids/PySide6 deps, pytest config
 ├── USER_GUIDE.md                              # End-user operational & engineering manual
 ├── DEVELOPER_GUIDE.md                         # Developer architecture & function-level manual
+├── .github/workflows/build-release.yml        # GitHub Actions CI/CD (Windows & macOS builds + Release)
+├── cases/
+│   └── dehydration_case_1.msiv                # Worked example 3-bed natural gas dehydration project
+├── packaging/
+│   ├── build_windows.ps1                      # Automated Windows icon, PyInstaller & Inno Setup build script
+│   ├── generate_icon.py                       # Programmatic multi-resolution .ico / .iconset icon generator
+│   ├── molsiv_designer.iss                    # Inno Setup 6 installer script (file assoc, shortcuts, uninstaller)
+│   ├── molsiv_designer.spec                   # PyInstaller Windows onedir spec
+│   ├── molsiv_designer_portable.spec          # PyInstaller Windows single-file portable .exe spec
+│   ├── molsiv_designer_macos.spec             # PyInstaller macOS arm64 .app bundle spec
+│   └── version_info.txt                       # Windows PE version resource metadata
 ├── src/molsiv_designer/
+│   ├── resources.py                           # Dev vs. PyInstaller (_MEIPASS) frozen resource path resolver
 │   ├── data/
 │   │   ├── components.json                    # 16 default gas components + 9 extended catalog species
-│   │   ├── sieves.json                        # 11 molecular sieve grades (4A, 3A, 5A, 13X; beads/pellets)
-│   │   └── custom_components.py               # JSON database loaders and sieve lookup helpers
+│   │   ├── sieves.json                        # 16 molecular sieve grades (3A/4A/5A/13X × Bead/Pellet × 1/8"/1/16")
+│   │   ├── custom_components.py               # JSON database loaders, sieve lookups & layered-bed helpers
+│   │   └── coolprop_catalog.py                # CoolProp/PyFluids 136+ pure-fluid catalog & property estimator
 │   ├── models/
 │   │   ├── component.py                       # GasComponent dataclass + Kesler-Lee property estimator
 │   │   ├── project.py                         # ProjectData input state + .msiv JSON serialization
@@ -50,8 +63,8 @@ MolSivDesigner/
 │   ├── engine/
 │   │   ├── __init__.py                        # Top-level evaluate_project() pipeline orchestrator
 │   │   ├── thermo.py                          # Peng-Robinson EOS, Wichert-Aziz, LGE viscosity, Bukacek VLE
-│   │   ├── sizing.py                          # Water load, C_T, C_SS, f_coads, EZ & MTZ bed sizing
-│   │   ├── hydraulics.py                      # Modified Ergun dP/L, quadratic V_max solver, D_min
+│   │   ├── sizing.py                          # Water load, C_T, C_SS, f_coads, EZ/MTZ & mixed-bed sizing
+│   │   ├── hydraulics.py                      # Height-weighted modified Ergun dP/L, quadratic V_max, D_min
 │   │   ├── regeneration.py                    # ASME wall thickness, 4-term heat duty, Trachsel factor, regen flow
 │   │   └── validator.py                       # 9 GPSA Chapter 20 design rule checks
 │   ├── reports/
@@ -63,15 +76,16 @@ MolSivDesigner/
 │       └── widgets/
 │           ├── feed_panel.py                  # Feed Gas & Moisture Spec input card
 │           ├── composition_table.py           # Gas Composition editor, presets & live mixture card
-│           ├── custom_component_dialog.py     # Modal dialog for Catalog / Kesler-Lee / Manual components
-│           ├── vessel_cycle_panel.py          # Vessel ID, sieve grade, cycle & regeneration input card
+│           ├── custom_component_dialog.py     # Modal dialog for CoolProp / Catalog / Kesler-Lee / Manual species
+│           ├── vessel_cycle_panel.py          # Vessel ID, 3-dropdown sieve selector, bed layering, cycle & regen card
 │           ├── results_panel.py               # 4 Hero KPI cards + status banner + 2D schematic container
 │           ├── vessel_diagram.py              # Interactive QPainter 2D CAD adsorber vessel blueprint
 │           ├── calculation_details_dialog.py  # 4-tab step-by-step equations & datasheet preview window
 │           └── user_guide_dialog.py           # Built-in Markdown-to-HTML documentation reader with search
 └── tests/
     ├── test_thermo.py                         # Unit tests for VLE, EOS, sour gas, custom components & UOM
-    ├── test_sizing_hydraulics.py              # Unit tests for EZ, MTZ, Ergun hydraulics & COS validation
+    ├── test_coolprop_components.py            # Unit & UI tests for CoolProp/PyFluids catalog & property estimation
+    ├── test_sizing_hydraulics.py              # Unit tests for EZ, MTZ, 16 sieves, mixed-bed layering & Ergun dP
     ├── test_regeneration.py                   # Unit tests for thermal regeneration, .msiv I/O & HTML export
     └── test_ui_headless.py                    # Offscreen PySide6 UI integration tests
 ```
@@ -310,23 +324,31 @@ Regardless of whether the user selects **Metric Engineering** (`"METRIC"`) or **
 ---
 
 #### `evaluate_sizing(project: ProjectData, thermo: ThermoResult) -> SizingResult`
-* **Purpose**: Calculates the water load, effective equilibrium capacity, Equilibrium Zone ($EZ$), Mass Transfer Zone ($MTZ$), sieve charge weights, and vessel tangent-to-tangent height.
+* **Purpose**: Calculates the water load, effective equilibrium capacity, Equilibrium Zone ($EZ$), Mass Transfer Zone ($MTZ$), optional mixed-particle layered bed split (`1/8"` top + `1/16"` bottom), sieve charge weights, and vessel tangent-to-tangent height.
 * **Algorithm & Equations**:
-  1. **Net Water Removal Rate & Cycle Water Load per Online Bed**:
+  1. **Sieve Layer Resolution**:
+     Calls `ez_sieve, mtz_sieve = get_layered_sieves(project.sieve_id, project.mix_particle_sizes)`. When `mix_particle_sizes` is `False`, `ez_sieve == mtz_sieve`. When `True`, `ez_sieve` is the `1/8"` grade and `mtz_sieve` is the matching `1/16"` grade (`same sieve_type` and `shape`).
+  2. **Net Water Removal Rate & Cycle Water Load per Online Bed**:
      $$\dot{m}_{w,\text{removed}}\,(\text{kg/h}) = \dot{n}_{\text{feed}}\,(\text{kmol/h}) \times \max(0,\; W_{\text{in, ppmv}} - W_{\text{out, ppmv}}) \times 10^{-6} \times 18.01528$$
      $$M_{w,\text{bed}}\,(\text{kg/cycle}) = \frac{\dot{m}_{w,\text{removed}} \times t_{\text{ads}}}{N_{\text{online}}}$$
-  2. **Effective Design Equilibrium Capacity ($Cap_{\text{eff}}$)**:
-     $$Cap_{\text{eff}}\,\left(\frac{\text{kg H}_2\text{O}}{\text{kg sieve}}\right) = \max\Big(0.03,\; Cap_{\text{fresh}} \cdot f_{\text{age}} \cdot C_T \cdot C_{SS} \cdot f_{\text{coads}}\Big)$$
-  3. **Vessel Cross-Sectional Area & Superficial Velocity**:
+  3. **Effective Design Equilibrium Capacity ($Cap_{\text{eff}}$)**:
+     $$Cap_{\text{eff}}\,\left(\frac{\text{kg H}_2\text{O}}{\text{kg sieve}}\right) = \max\Big(0.03,\; Cap_{\text{fresh}, EZ} \cdot f_{\text{age}} \cdot C_T \cdot C_{SS} \cdot f_{\text{coads}}\Big)$$
+  4. **Vessel Cross-Sectional Area & Superficial Velocity**:
      $$D_i = \frac{D_{i,\text{mm}}}{1000}, \qquad A_{\text{bed}} = \frac{\pi}{4} D_i^2, \qquad v_s\,(\text{m/min}) = \frac{Q_{\text{actual}}\,(\text{m}^3\text{/h})}{60 \cdot N_{\text{online}} \cdot A_{\text{bed}}}$$
-  4. **Equilibrium Zone ($EZ$) Mass & Height**:
-     $$M_{EZ}\,(\text{kg}) = \frac{M_{w,\text{bed}}}{Cap_{\text{eff}}}, \qquad L_{EZ}\,(\text{m}) = \frac{M_{EZ}}{\rho_{\text{bulk}} \cdot A_{\text{bed}}}$$
-  5. **Mass Transfer Zone ($MTZ$) Height & Mass (GPSA Eq. 20-16)**:
-     Using sieve reference length $Z_{\text{ref}}$ ($0.518\text{ m} = 1.70\text{ ft}$ for $1/8''$ particles; $0.259\text{ m} = 0.85\text{ ft}$ for $1/16''$ particles):
+  5. **Equilibrium Zone ($EZ$) Mass & Height**:
+     $$M_{EZ}\,(\text{kg}) = \frac{M_{w,\text{bed}}}{Cap_{\text{eff}}}, \qquad L_{EZ}\,(\text{m}) = \frac{M_{EZ}}{\rho_{\text{bulk}, EZ} \cdot A_{\text{bed}}}$$
+  6. **Mass Transfer Zone ($MTZ$) Height & Mass (GPSA Eq. 20-16)**:
+     Using `mtz_sieve` reference length $Z_{\text{ref}}$ ($0.518\text{ m} = 1.70\text{ ft}$ for $1/8''$ particles; $0.259\text{ m} = 0.85\text{ ft}$ for $1/16''$ particles) and `mtz_sieve` bulk density $\rho_{\text{bulk}, MTZ}$:
      $$L_{MTZ}\,(\text{m}) = Z_{\text{ref}} \cdot \left(\frac{v_s}{10.668}\right)^{0.30} \cdot f_{\text{spec}} \cdot f_{\text{MTZ,coads}}$$
-     $$M_{MTZ}\,(\text{kg}) = L_{MTZ} \cdot A_{\text{bed}} \cdot \rho_{\text{bulk}}$$
-  6. **Total Active Bed Height, Sieve Charge & Tangent-to-Tangent Vessel Height ($L_{T-T}$)**:
-     $$L_{\text{bed}} = L_{EZ} + L_{MTZ}, \qquad M_{\text{sieve, bed}} = M_{EZ} + M_{MTZ}, \qquad M_{\text{sieve, total}} = N_{\text{total}} \cdot M_{\text{sieve, bed}}$$
+     $$M_{MTZ}\,(\text{kg}) = L_{MTZ} \cdot A_{\text{bed}} \cdot \rho_{\text{bulk}, MTZ}$$
+  7. **Physical Bed Layering & Total Active Bed Height**:
+     * **Total Sieve Mass per Bed**: $M_{\text{sieve, bed}} = M_{EZ} + M_{MTZ}$, $M_{\text{sieve, total}} = N_{\text{total}} \cdot M_{\text{sieve, bed}}$.
+     * **If `project.mix_particle_sizes` is `True`** (industrial composite bed with a minimum $2.5 \times MTZ$ `1/16"` bottom polish layer):
+       $$M_{1/16''} = \min\big(M_{\text{sieve, bed}},\; 2.5 \cdot M_{MTZ}\big), \qquad L_{1/16''} = \frac{M_{1/16''}}{\rho_{\text{bulk}, MTZ} \cdot A_{\text{bed}}}$$
+       $$M_{1/8''} = \max\big(0.0,\; M_{\text{sieve, bed}} - M_{1/16''}\big), \qquad L_{1/8''} = \frac{M_{1/8''}}{\rho_{\text{bulk}, EZ} \cdot A_{\text{bed}}}$$
+       $$L_{\text{bed}} = L_{1/8''} + L_{1/16''}$$
+     * **If `project.mix_particle_sizes` is `False`**: $L_{\text{bed}} = L_{EZ} + L_{MTZ}$, with $M_{1/8''} = M_{\text{sieve, bed}}, L_{1/8''} = L_{\text{bed}}, M_{1/16''} = 0, L_{1/16''} = 0$ for `1/8"` grades (or vice versa for `1/16"` grades).
+  8. **Tangent-to-Tangent Vessel Height ($L_{T-T}$)**:
      Adding $0.15\text{ m}$ top + $0.15\text{ m}$ bottom inert ceramic support ball layers ($L_{\text{balls}} = 0.30\text{ m}$) and inlet distributor / outlet collector freeboard ($L_{\text{free}} = 0.45 + 0.15\,D_i$):
      $$L_{T-T}\,(\text{m}) = L_{\text{bed}} + 0.30 + (0.45 + 0.15\,D_i)$$
      $$\left(\frac{L}{D}\right)_{\text{bed}} = \frac{L_{\text{bed}}}{D_i}, \qquad \left(\frac{L}{D}\right)_{T-T} = \frac{L_{T-T}}{D_i}$$
@@ -372,15 +394,18 @@ Regardless of whether the user selects **Metric Engineering** (`"METRIC"`) or **
 #### `evaluate_hydraulics(project: ProjectData, thermo: ThermoResult, sizing: SizingResult) -> HydraulicsResult`
 * **Purpose**: Evaluates operating superficial velocity, clean and fouled bed pressure drops, velocity utilization against crushing limits, and the minimum recommended internal vessel diameter $D_{\min}$.
 * **Algorithm & Equations**:
-  1. Computes superficial velocity $v_s$ in $\text{m/min}$ and $\text{ft/min}$.
-  2. Calls `modified_ergun_dp_psi_per_ft()` for $\Delta P/L$ ($\text{psi/ft}$ and $\text{kPa/m}$).
-  3. **Clean & End-of-Run Fouled Bed Pressure Drops**:
+  1. Computes height-weighted effective Ergun constants $(B_{\text{eff}}, C_{\text{eff}})$ from `get_layered_sieves(project.sieve_id, project.mix_particle_sizes)`:
+     $$f_{EZ} = \begin{cases} L_{1/8''} / L_{\text{bed}} & \text{if mixed} \\ L_{EZ} / L_{\text{bed}} & \text{otherwise} \end{cases}, \qquad f_{MTZ} = 1 - f_{EZ}$$
+     $$B_{\text{eff}} = f_{EZ} B_{EZ} + f_{MTZ} B_{MTZ}, \qquad C_{\text{eff}} = f_{EZ} C_{EZ} + f_{MTZ} C_{MTZ}$$
+  2. Computes superficial velocity $v_s$ in $\text{m/min}$ and $\text{ft/min}$.
+  3. Calls `modified_ergun_dp_psi_per_ft()` with $(B_{\text{eff}}, C_{\text{eff}})$ for $\Delta P/L$ ($\text{psi/ft}$ and $\text{kPa/m}$).
+  4. **Clean & End-of-Run Fouled Bed Pressure Drops**:
      $$\Delta P_{\text{bed, clean}} = \left(\frac{\Delta P}{L}\right) \cdot L_{\text{bed}}, \qquad \Delta P_{\text{bed, fouled}} = 1.40 \times \Delta P_{\text{bed, clean}}$$
-  4. **Maximum Velocity Utilization & Minimum Recommended Vessel Diameter ($D_{\min}$)**:
-     Calls `solve_max_velocity_ft_min()` for $v_{\max}$ and computes:
+  5. **Maximum Velocity Utilization & Minimum Recommended Vessel Diameter ($D_{\min}$)**:
+     Calls `solve_max_velocity_ft_min()` with $(B_{\text{eff}}, C_{\text{eff}})$ for $v_{\max}$ and computes:
      $$\text{Utilization}\,(\%) = \frac{v_s}{v_{\max}} \times 100\%$$
      $$A_{\min}\,(\text{m}^2) = \frac{Q_{\text{actual}}\,(\text{m}^3\text{/h})}{60 \cdot N_{\text{online}} \cdot v_{\max}\,(\text{m/min})}, \qquad D_{\min}\,(\text{mm}) = 1000\,\sqrt{\frac{4\,A_{\min}}{\pi}}$$
-  5. Computes superficial gas momentum $\rho_g v_{s,\text{m/s}}^2$ ($\text{Pa}$).
+  6. Computes superficial gas momentum $\rho_g v_{s,\text{m/s}}^2$ ($\text{Pa}$).
 * **Returns**: `HydraulicsResult`.
 
 ---
@@ -452,7 +477,7 @@ Regardless of whether the user selects **Metric Engineering** (`"METRIC"`) or **
        $$\dot{m}_{\text{regen}}\,(\text{kg/h}) = \frac{Q_{\text{total, heater}}}{C_{p,\text{regen}} \cdot (T_{\text{hot}} - T_{\text{feed}}) \cdot t_{\text{heat}}}$$
      * Converts $\dot{m}_{\text{regen}}$ to `Sm3/h`, `MMSCFD`, and percentage of feed gas (`regen_slipstream_pct`).
   5. **Upward Regeneration Velocity & Channeling Verification**:
-     Computes actual upward velocity $v_{\text{regen}} = \frac{\dot{m}_{\text{regen}} / \rho_{\text{regen}}}{60 \cdot A_{\text{bed}}}$, evaluates $(\Delta P/L)_{\text{regen}}$ via `modified_ergun_dp_psi_per_ft()`, and checks the GPSA minimum flow distribution threshold:
+     Computes actual upward velocity $v_{\text{regen}} = \frac{\dot{m}_{\text{regen}} / \rho_{\text{regen}}}{60 \cdot A_{\text{bed}}}$, evaluates $(\Delta P/L)_{\text{regen}}$ via `modified_ergun_dp_psi_per_ft()` using the same height-weighted effective Ergun constants $(B_{\text{eff}}, C_{\text{eff}})$ from `get_layered_sieves()`, and checks the GPSA minimum flow distribution threshold:
      $$\text{channeling\_check\_passed} \iff \left(\frac{\Delta P}{L}\right)_{\text{regen}} \ge 0.010\text{ psi/ft}\;\;(0.226\text{ kPa/m})$$
 * **Returns**: `RegenResult`.
 
@@ -479,7 +504,7 @@ Regardless of whether the user selects **Metric Engineering** (`"METRIC"`) or **
 ### 3.1 Gas Component Model & Kesler-Lee Estimator ([models/component.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/models/component.py))
 
 #### `class GasComponent` (Dataclass)
-Represents a pure chemical species or petroleum pseudo-component with fields `id`, `name`, `formula`, `mw` ($\text{g/mol}$), `tc_k` ($\text{K}$), `pc_bar` ($\text{bar abs}$), `omega` ($-$), `cp_a_j_molk` ($\text{J/(mol}\cdot\text{K)}$ at $298.15\text{ K}$), `cp_b_j_molk2` ($\text{J/(mol}\cdot\text{K}^2)$), `family` (`"hydrocarbon" | "heavy_hc" | "sour_co2" | "sour_h2s" | "inert"`), `is_default`, and `is_custom`.
+Represents a pure chemical species or petroleum pseudo-component with fields `id`, `name`, `formula`, `mw` ($\text{g/mol}$), `tc_k` ($\text{K}$), `pc_bar` ($\text{bar abs}$), `omega` ($-$), `cp_a_j_molk` ($\text{J/(mol}\cdot\text{K)}$ at $298.15\text{ K}$), `cp_b_j_molk2` ($\text{J/(mol}\cdot\text{K}^2)$), `family` (`"hydrocarbon" | "heavy_hc" | "sour_co2" | "sour_h2s" | "inert"`), `is_default`, `is_custom`, `source` (`"default" | "coolprop" | "catalog" | "kesler_lee" | "manual"`), and `coolprop_name` (backing CoolProp identifier, if any).
 
 * **`cp_molar_at_t(self, t_k: float) -> float`**:
   Evaluates the linear ideal-gas molar heat capacity correlation at temperature $T_K$:
@@ -514,7 +539,7 @@ Represents a pure chemical species or petroleum pseudo-component with fields `id
 ### 3.2 Project State & `.msiv` Serialization ([models/project.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/models/project.py))
 
 #### `class ProjectData` (Dataclass)
-Holds the entire user-configurable state of a sizing project.
+Holds the entire user-configurable state of a sizing project (including `sieve_id`, `mix_particle_sizes: bool = False`, feed conditions, cycle timings, and `custom_components`).
 
 | Method | Signature | Description |
 | :--- | :--- | :--- |
@@ -530,7 +555,7 @@ Holds the entire user-configurable state of a sizing project.
 
 Defines six structured dataclasses (containing no mutating methods) that transport results between the engine, UI widgets, and report exporter:
 * **`ThermoResult`**: 36 fields covering normalized `mole_fractions`, `mw_mix`, `sg_mix`, `tpc_k`, `ppc_bar`, `z_factor`, `z_std_iso`, `density_kg_m3`, `viscosity_cp`, `cp_molar_j_molk`, `cp_mass_kj_kgk`, 6 flowrate bases, saturated/inlet/product water in 4 units, `relative_saturation_pct`, chemical family mole fractions, and `gravity_correction_cg`.
-* **`SizingResult`**: 27 fields covering water removal rates (`kg/h`, `lb/hr`, per-bed cycle load), capacity factors (`fresh_capacity_wt_frac`, `aging_factor`, `ct_temp_factor`, `css_sat_factor`, `coadsorption_factor`, `effective_capacity_wt_frac`), vessel geometry (`vessel_id_m`, `bed_area_m2`), zone dimensions and masses (`sieve_mass_ez_kg`, `ez_height_m`, `mtz_spec_factor`, `mtz_coads_factor`, `mtz_height_m`, `sieve_mass_mtz_kg`, `total_bed_height_m`, `total_sieve_per_bed_kg`, `total_sieve_all_beds_kg`, `bed_volume_per_bed_m3`), internals (`support_balls_height_m`, `freeboard_height_m`, `tangent_to_tangent_m`), and aspect ratios (`ld_ratio`, `tt_ld_ratio`).
+* **`SizingResult`**: 31 fields covering water removal rates (`kg/h`, `lb/hr`, per-bed cycle load), capacity factors (`fresh_capacity_wt_frac`, `aging_factor`, `ct_temp_factor`, `css_sat_factor`, `coadsorption_factor`, `effective_capacity_wt_frac`), vessel geometry (`vessel_id_m`, `bed_area_m2`), zone dimensions and masses (`sieve_mass_ez_kg`, `ez_height_m`, `mtz_spec_factor`, `mtz_coads_factor`, `mtz_height_m`, `sieve_mass_mtz_kg`, `layer_1_8_mass_kg`, `layer_1_8_height_m`, `layer_1_16_mass_kg`, `layer_1_16_height_m`, `total_bed_height_m`, `total_sieve_per_bed_kg`, `total_sieve_all_beds_kg`, `bed_volume_per_bed_m3`), internals (`support_balls_height_m`, `freeboard_height_m`, `tangent_to_tangent_m`), and aspect ratios (`ld_ratio`, `tt_ld_ratio`).
 * **`HydraulicsResult`**: 14 fields covering `superficial_velocity_m_min`, `superficial_velocity_ft_min`, `max_velocity_m_min`, `max_velocity_ft_min`, `velocity_utilization_pct`, `dp_per_m_kpa`, `dp_per_ft_psi`, `max_dp_per_m_kpa`, `total_bed_dp_bar`, `total_bed_dp_psi`, `fouled_bed_dp_bar`, `min_vessel_id_mm`, `min_vessel_id_ft`, and `momentum_rho_v2_pa`.
 * **`RegenResult`**: 29 fields covering sub-cycle timing breakdown, mechanical design (`design_pressure_barg`, `wall_thickness_mm`, `vessel_steel_mass_kg`), heat duty terms (`q_water_kj`, `q_sieve_kj`, `q_steel_kj`, `q_loss_kj`, `trachsel_factor`, `q_total_heater_kj`, `heater_duty_kw`, `heater_duty_mmbtu_hr`), regeneration gas flowrates/slipstream, and upward regeneration hydraulics (`regen_velocity_m_min`, `regen_dp_per_m_kpa`, `regen_dp_per_ft_psi`, `regen_total_dp_bar`, `channeling_check_passed`).
 * **`ValidationIssue`**: `severity` (`"INFO" | "WARNING" | "ERROR"`), `category`, `title`, and `message`.
@@ -538,14 +563,47 @@ Defines six structured dataclasses (containing no mutating methods) that transpo
 
 ---
 
-## 4. Catalog & Adsorbent Database Loader ([src/molsiv_designer/data/custom_components.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/data/custom_components.py))
+## 4. Catalog, CoolProp & Resource Loaders (`src/molsiv_designer/data/` & `resources.py`)
+
+### 4.1 JSON Component & Sieve Loaders ([src/molsiv_designer/data/custom_components.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/data/custom_components.py))
 
 | Function | Signature | Description |
 | :--- | :--- | :--- |
-| **`load_default_components`** | `load_default_components() -> List[GasComponent]` | Reads `data/components.json` and parses the `"default_components"` array into 16 `GasComponent` instances (`CH4` through `He`). |
-| **`load_catalog_components`** | `load_catalog_components() -> List[GasComponent]` | Reads `data/components.json`, parses the `"catalog_components"` array (9 extended species such as `n-Heptane`, `Benzene`, `Methyl Mercaptan`, `Methanol`, `SO2`), sets `is_custom=True` on each, and returns them for the Custom Component Dialog dropdown. |
-| **`load_sieves_catalog`** | `load_sieves_catalog() -> List[Dict[str, Any]]` | Reads `data/sieves.json` and returns the list of 11 molecular sieve grade dictionaries containing `id`, `label`, `sieve_type`, `shape`, `nominal_size`, `particle_diameter_mm`, `pore_size_angstrom`, `bulk_density_kg_m3`, `fresh_capacity_wt_frac`, `specific_heat_kj_kgk`, `ergun_b`, `ergun_c`, `z_ref_m`, and `notes`. |
-| **`get_sieve_by_id`** | `get_sieve_by_id(sieve_id: str) -> Dict[str, Any]` | Searches `load_sieves_catalog()` for a sieve matching `sieve_id`; falls back safely to `sieves[0]` (`4A_1_8_bead`) if an unrecognized ID is encountered. |
+| **`load_default_components`** | `load_default_components() -> List[GasComponent]` | Reads `data/components.json` via `get_data_dir()` and parses `"default_components"` into 16 `GasComponent` instances (`CH4` through `He`) with `source="default"`. |
+| **`load_catalog_components`** | `load_catalog_components() -> List[GasComponent]` | Reads `data/components.json`, parses `"catalog_components"` (9 extended species such as `n-Heptane`, `Benzene`, `Methyl Mercaptan`, `Methanol`, `SO2`), sets `is_custom=True` and `source="catalog"`, and returns them for the Custom Component Dialog. |
+| **`load_sieves_catalog`** | `load_sieves_catalog() -> List[Dict[str, Any]]` | Reads `data/sieves.json` and returns all **16** molecular sieve grade dictionaries (`3A`, `4A`, `5A`, `13X` × `Bead` / `Pellet` × `1/8"` / `1/16"`). |
+| **`get_sieve_by_id`** | `get_sieve_by_id(sieve_id: str) -> Dict[str, Any]` | Searches `load_sieves_catalog()` for a sieve matching `sieve_id`; falls back safely to `sieves[0]` (`4A_1_8_bead`). |
+| **`find_sieve`** | `find_sieve(sieve_type: str, nominal_size: str, shape: str) -> Dict[str, Any]` | Resolves a sieve entry from `(sieve_type, nominal_size, shape)` (case-insensitive), falling back to matching `sieve_type` or `sieves[0]`. |
+| **`get_layered_sieves`** | `get_layered_sieves(sieve_id: str, mix_particle_sizes: bool) -> Tuple[Dict[str, Any], Dict[str, Any]]` | Returns `(ez_sieve, mtz_sieve)`. When `mix_particle_sizes=True`, resolves the `1/8"` grade for the top EZ layer and the matching `1/16"` grade (`same sieve_type` and `shape`) for the bottom MTZ polish layer. |
+| **`format_sieve_label`** | `format_sieve_label(sieve_id: str, mix_particle_sizes: bool = False) -> str` | Formats a human-readable sieve label for the 2D schematic header and datasheets (e.g., `"4A — Mixed 1/8\" + 1/16\" Beads (3.2 + 1.6 mm)"` when layered). |
+
+### 4.2 CoolProp / PyFluids Pure-Fluid Catalog ([src/molsiv_designer/data/coolprop_catalog.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/data/coolprop_catalog.py))
+
+Integrates **CoolProp** (`CoolProp.CoolProp`) and **PyFluids** (`pyfluids.FluidsList`) to provide **136+ pure fluids** with automated critical and ideal-gas heat capacity estimation:
+
+| Symbol | Signature / Role | Description |
+| :--- | :--- | :--- |
+| **`CoolPropFluidEntry`** *(Dataclass)* | `coolprop_name`, `display_name`, `formula`, `aliases`, `category`, `family` | Catalog metadata entry for a CoolProp pure fluid (`category`: `"process"` or `"refrigerant"`). |
+| **`CoolPropEstimatedProperties`** *(Dataclass)* | `coolprop_name`, `display_name`, `formula`, `mw`, `tc_k`, `pc_bar`, `omega`, `cp_a_j_molk`, `cp_b_j_molk2`, `tb_k`, `family` | Holds extracted properties; `.to_gas_component(custom_id=None)` constructs a `GasComponent` with `source="coolprop"`. |
+| **`is_coolprop_available`** | `is_coolprop_available() -> bool` | Checks whether `CoolProp` and `pyfluids` can be imported at runtime. |
+| **`list_coolprop_fluids`** | `list_coolprop_fluids() -> List[CoolPropFluidEntry]` | Cached (`@lru_cache`) enumerator over `FluidsList`, filtering out incompressible/brine/pseudo-pure mixtures, resolving formulas and chemical families, and sorting process fluids before refrigerants. |
+| **`estimate_properties_from_coolprop`** | `estimate_properties_from_coolprop(fluid_key: str) -> CoolPropEstimatedProperties` | Queries CoolProp `PropsSI` for `M`, `Tcrit`, `Pcrit`, `acentric`, `T_reducing` / normal boiling point `T(P=1 atm, Q=0)`, and evaluates `_estimate_ideal_gas_cp()` to build `CoolPropEstimatedProperties`. |
+| **`_estimate_ideal_gas_cp`** | `_estimate_ideal_gas_cp(fluid_name: str, mw_g_mol: float, tc_k: float) -> Tuple[float, float]` | Evaluates ideal-gas `Cp0mass` (or low-pressure vapor `Cpmass` fallback) at `T_low = max(T_min + 5 K, 248.15 K)` and `T_high = max(T_low + 40 K, 348.15 K)` to fit $C_{p,a}(298.15\text{ K})$ and slope $C_{p,b}$ safely even for high-melting cyclic fluids like cyclohexane. |
+| **`_infer_family` / `_classify_category` / `_make_safe_id`** | Internal helpers | Infer chemical family (`sour_h2s`, `sour_co2`, `heavy_hc`, `hydrocarbon`, `inert`), UI category (`process` vs. `refrigerant`), and collision-free component IDs (e.g., `m_xylene` vs. `p_xylene`). |
+
+### 4.3 Frozen & Development Resource Resolver ([src/molsiv_designer/resources.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/resources.py))
+
+Provides PyInstaller (`_MEIPASS`) and source-tree path resolution so data files, Jinja2 templates, `USER_GUIDE.md`, and icons resolve identically in development and packaged executables:
+
+| Function | Signature | Description |
+| :--- | :--- | :--- |
+| **`is_frozen`** | `is_frozen() -> bool` | Returns `True` when running inside a PyInstaller frozen bundle (`getattr(sys, "frozen", False)`). |
+| **`get_bundle_root`** | `get_bundle_root() -> Path` | Returns `Path(sys._MEIPASS)` when frozen, or the repository root directory when running from source. |
+| **`get_package_dir`** | `get_package_dir() -> Path` | Returns `get_bundle_root() / "molsiv_designer"` (frozen) or `Path(__file__).resolve().parent` (source). |
+| **`get_data_dir`** | `get_data_dir() -> Path` | Returns `get_package_dir() / "data"` (`components.json`, `sieves.json`). |
+| **`get_reports_dir`** | `get_reports_dir() -> Path` | Returns `get_package_dir() / "reports"` (`template.html.j2`). |
+| **`get_user_guide_path`** | `get_user_guide_path() -> Path` | Returns `get_bundle_root() / "USER_GUIDE.md"` (with fallback to `Path.cwd() / "USER_GUIDE.md"`). |
+| **`get_app_icon_path`** | `get_app_icon_path() -> Path` | Returns the platform-appropriate icon path (`assets/molsiv_designer.icns` on macOS, `assets/molsiv_designer.ico` on Windows/Linux). |
 
 ---
 
@@ -590,7 +648,7 @@ Defines six structured dataclasses (containing no mutating methods) that transpo
 #### `render_datasheet_html(project: ProjectData, result: FullEvaluationResult) -> str`
 * **Purpose**: Renders the complete engineering **Process Sizing Datasheet** as a self-contained HTML string using the Jinja2 template [template.html.j2](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/reports/template.html.j2).
 * **Execution Steps**:
-  1. Loads `template.html.j2` from `src/molsiv_designer/reports/` with `autoescape=True`.
+  1. Loads `template.html.j2` from `get_reports_dir()` with `autoescape=True` and formats the sieve label via `format_sieve_label(project.sieve_id, project.mix_particle_sizes)`.
   2. Filters `project.all_components()` to collect all active gas species ($y_i > 10^{-6}$) with their normalized mole percentages.
   3. Computes dual-unit US Field equivalents (`feed_p_psig`, `feed_t_f`, `mass_flow_lb_h`, `vessel_id_ft`, `vessel_id_in`, `ez_height_ft`, `sieve_ez_lb`, `mtz_height_ft`, `sieve_mtz_lb`, `total_bed_ft`, `total_sieve_bed_lb`, `tt_height_ft`, `regen_p_psig`, `regen_t_f`) and renders the Jinja2 context.
 * **Returns**: Complete HTML document string.
@@ -613,7 +671,9 @@ The tables below provide a concise explanation of every function, class, and met
 
 | Function | Description |
 | :--- | :--- |
-| **`main() -> int`** | Ensures `src/` is on `sys.path`, creates the `QApplication` with `"Fusion"` style, instantiates `MainWindow()`, displays it maximized (`showMaximized()`), and starts the Qt event loop (`app.exec()`). |
+| **`_set_windows_app_id() -> None`** | Sets `ProcessEngineeringTools.MolSivDesigner.<version>` via `SetCurrentProcessExplicitAppUserModelID` on Windows so the taskbar displays the custom application icon. |
+| **`_run_smoke_test(window, pdf_out) -> int`** | Non-interactive CI verification hook (`--smoke-test`, optional `--smoke-pdf <path>`) that validates calculation output, `UserGuideDialog` chapter loading, and PDF export. |
+| **`main() -> int`** | Parses CLI arguments (`--smoke-test`, `--smoke-pdf`, or a `.msiv` file path to open), creates `QApplication` with `"Fusion"` style and `get_app_icon_path()`, instantiates `MainWindow(project)`, shows it maximized, and runs `app.exec()`. |
 
 ### 7.2 Theme Engine & Form Helpers ([ui/theme.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/ui/theme.py))
 
@@ -653,16 +713,16 @@ The tables below provide a concise explanation of every function, class, and met
 | :--- | :--- | :--- |
 | **`FeedPanel`**<br>([feed_panel.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/ui/widgets/feed_panel.py)) | `_build_ui`, `_style_rs_badge`, `set_theme`, `load_from_project`, `switch_unit_system`, `update_from_thermo`, `_on_saturated_toggled`, `_on_flow_unit_changed`, `_on_inlet_water_unit_changed`, `_on_product_water_unit_changed`, `_on_input_changed` | Manages project name, feed $P$ and $T$, flowrate and flow unit conversion, the `Assume Feed Gas is Water Saturated` toggle, inlet/product water specs, and the live Relative Saturation (`% Sat.`) badge. Emits `changed` on any user edit. |
 | **`CompositionPanel`**<br>([composition_table.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/ui/widgets/composition_table.py)) | `_build_ui`, `set_theme`, `rebuild_table`, `_on_mol_pct_changed`, `_apply_preset`, `normalize_composition`, `_open_add_custom_component`, `_delete_custom_by_id`, `update_from_thermo` | Renders component rows with chemical family formula badges, proportional mole-% progress bars, spinboxes, 4 gas presets (`Sweet Gas`, `Sour Gas`, `Rich Gas`, `Inert N₂`), `Normalize 100%`, custom component add/remove buttons, and the sticky bottom mixture VLE summary card. |
-| **`CustomComponentDialog`**<br>([custom_component_dialog.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/ui/widgets/custom_component_dialog.py)) | `_build_ui`, `_on_catalog_selected`, `_run_kesler_lee`, `_on_accept`, `get_component` | Modal dialog providing Option A (Extended Chemical Catalog pre-fill), Option B (Kesler-Lee estimator calling `estimate_kesler_lee_properties()`), and manual critical property fields to build a custom `GasComponent`. |
-| **`VesselCyclePanel`**<br>([vessel_cycle_panel.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/ui/widgets/vessel_cycle_panel.py)) | `_build_ui`, `set_theme`, `load_from_project`, `switch_unit_system`, `update_from_results`, `_on_apply_dmin`, `_on_beds_changed`, `_on_auto_toggled`, `_on_input_changed` | Manages internal diameter $D_i$, the live `% of V_max` velocity bar, the one-click `⚡ Auto D_min` button (rounding $D_{\min}$ up to the next $50\text{ mm}$), sieve grade dropdown, aging factor, bed counts ($N_{\text{online}} \le N_{\text{total}} - 1$), regeneration $T$ & $P$, ASME wall thickness, and heating/cooling sub-cycle durations. |
+| **`CustomComponentDialog`**<br>([custom_component_dialog.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/ui/widgets/custom_component_dialog.py)) | `_build_ui`, `_refresh_catalog_dropdown`, `_on_search_changed`, `_on_category_changed`, `_on_catalog_selected`, `_run_coolprop_estimate`, `_run_kesler_lee`, `_build_custom_id`, `_on_accept`, `get_component` | Modal dialog supporting Option A (**136+ CoolProp / PyFluids fluids** + 9 extended catalog species with live search & category filtering), Option B (**Kesler-Lee** pseudo-component estimator), and manual critical property fields to build a custom `GasComponent`. |
+| **`VesselCyclePanel`**<br>([vessel_cycle_panel.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/ui/widgets/vessel_cycle_panel.py)) | `_build_ui`, `set_theme`, `_sync_sieve_selectors_from_id`, `load_from_project`, `switch_unit_system`, `update_from_results`, `_on_apply_dmin`, `_on_mix_sizes_toggled`, `_on_sieve_selector_changed`, `_on_beds_changed`, `_on_auto_toggled`, `_on_input_changed` | Manages internal diameter $D_i$, the live `% of V_max` velocity bar, one-click `⚡ Auto D_min`, the 3-dropdown sieve selector (`Grade`, `Shape`, `Particle Size`) + `Mix particle sizes (1/8" + 1/16")` checkbox, aging factor, bed counts ($N_{\text{online}} \le N_{\text{total}} - 1$), regeneration $T$ & $P$, ASME wall thickness, and heating/cooling sub-cycle durations. |
 
 ### 7.5 Right Dashboard, 2D Vessel Canvas & Dialogs (`ui/widgets/`)
 
 | Class & File | Methods | Description |
 | :--- | :--- | :--- |
 | **`HeroStatCard` & `ResultsPanel`**<br>([results_panel.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/ui/widgets/results_panel.py)) | `HeroStatCard.set_theme`, `HeroStatCard.set_content`, `ResultsPanel._build_ui`, `ResultsPanel.set_theme`, `ResultsPanel.update_results`, `ResultsPanel.open_calculation_details_window` | Updates the 4 top Hero KPI cards, formats the design health status pill (`✓ ALL CHECKS PASSED` / `⚠ ADVISORY NOTE(S)` / `✕ DESIGN LIMIT EXCEEDED`) and alert banner, updates `VesselDiagramWidget`, and manages the `CalculationDetailsDialog`. |
-| **`VesselDiagramWidget`**<br>([vessel_diagram.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/ui/widgets/vessel_diagram.py)) | `set_theme`, `set_data`, `mouseMoveEvent`, `leaveEvent`, `_draw_dim_line`, `_draw_support_balls_pattern`, `paintEvent`, `_draw_callout_card` | Custom `QPainter` 2D blueprint canvas drawing the cylindrical metallic vessel shell, 2:1 elliptical heads, flanged nozzles, top/bottom ceramic support ball layers, Equilibrium Zone (`EZ`), Mass Transfer Zone (`MTZ`), CAD dimension lines ($L_{T-T}, L_{\text{bed}}$), 3 stream callout cards, and interactive hover tooltips. |
-| **`CalculationDetailsDialog`**<br>([calculation_details_dialog.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/ui/widgets/calculation_details_dialog.py)) | `set_theme`, `_build_ui`, `_create_table`, `_populate_table`, `populate_data`, `_on_export` | Secondary window displaying 4 tabs: dual-unit step-by-step tables for (1) Adsorption Bed Sizing, (2) Hydraulics & Ergun Equation, (3) Thermal Regeneration & Heat Duty, and (4) live HTML Process Datasheet Preview with PDF/HTML export. |
+| **`VesselDiagramWidget`**<br>([vessel_diagram.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/ui/widgets/vessel_diagram.py)) | `set_theme`, `set_data`, `mouseMoveEvent`, `leaveEvent`, `_draw_dim_line`, `_draw_support_balls_pattern`, `paintEvent`, `_draw_callout_card` | Custom `QPainter` 2D blueprint canvas drawing the cylindrical metallic vessel shell, 2:1 elliptical heads, flanged nozzles, top/bottom ceramic support ball layers, either a unified active bed (`BED`) or dual-layer `1/8"` + `1/16" (2.5 × MTZ)` zones (`EZ` + `MTZ`) when mixed particle sizes are enabled, CAD dimension lines ($L_{T-T}, L_{\text{bed}}$), 3 stream callout cards, and interactive hover tooltips. |
+| **`CalculationDetailsDialog`**<br>([calculation_details_dialog.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/ui/widgets/calculation_details_dialog.py)) | `set_theme`, `_build_ui`, `_create_table`, `_populate_table`, `populate_data`, `_on_export` | Secondary window displaying 4 tabs: dual-unit step-by-step tables for (1) Adsorption Bed Sizing (including `1/8"` / `1/16"` layer breakdown when mixed), (2) Hydraulics & Ergun Equation, (3) Thermal Regeneration & Heat Duty, and (4) live HTML Process Datasheet Preview with PDF/HTML export. |
 | **`UserGuideDialog` & Helpers**<br>([user_guide_dialog.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/ui/widgets/user_guide_dialog.py)) | `_convert_latex_math_to_html`, `_format_inline_markdown`, `markdown_to_styled_html`, `split_markdown_sections`, `UserGuideDialog._load_markdown_file`, `_build_ui`, `_style_chapter_list`, `set_theme`, `_on_chapter_selected`, `_render_current_section`, `_on_search_text_changed`, `_find_next_match` | Parses `USER_GUIDE.md`, converts Markdown tables, code blocks, alerts, and inline LaTeX math (`$...$`) into theme-adaptive HTML/CSS, and presents an interactive reader with a chapter navigation sidebar and full-text search. |
 
 ---
@@ -689,7 +749,7 @@ Open [src/molsiv_designer/data/sieves.json](file:///c:/Users/micos/OneDrive/Docu
   "notes": "Custom high-density 4A bead."
 }
 ```
-The new grade will automatically appear in the **Molecular Sieve Grade & Particle Size** dropdown on startup.
+The new grade will automatically appear in the **Molecular Sieve Grade / Shape / Size** selectors on startup.
 
 ### 8.2 Adding a New Built-In or Catalog Gas Component
 Open [src/molsiv_designer/data/components.json](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/src/molsiv_designer/data/components.json):
@@ -721,6 +781,16 @@ Run all unit and headless UI integration tests via `pytest`:
 ```
 
 * **[tests/test_thermo.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/tests/test_thermo.py)**: Verifies the GPSA Fig. 20-4 Bukacek benchmark (`1000 psia`, `100 °F` sweet gas $\approx 61\text{ lb/MMscf}$), manual water override, Kesler-Lee custom component addition, sour gas water capacity increase, and `Sm3/h` $\leftrightarrow$ `Nm3/h` $\leftrightarrow$ `MMSCFD` standard reference conversions.
-* **[tests/test_sizing_hydraulics.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/tests/test_sizing_hydraulics.py)**: Verifies Equilibrium Zone, Mass Transfer Zone, modified Ergun pressure drop, undersized vessel `ERROR` detection ($D_i < D_{\min}$), Type 3A vs. Type 4A $\text{COS}$ formation warning, and product water specification sensitivity.
+* **[tests/test_coolprop_components.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/tests/test_coolprop_components.py)**: Verifies CoolProp/PyFluids catalog availability (`≥ 130` pure fluids), benchmark critical/Cp estimates (`n-Heptane`, `Benzene`, `CarbonylSulfide`, `CycloHexane`), full-catalog finite-value sweep, `.msiv` persistence of `source`/`coolprop_name`, and `CustomComponentDialog` headless UI integration.
+* **[tests/test_sizing_hydraulics.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/tests/test_sizing_hydraulics.py)**: Verifies Equilibrium Zone, Mass Transfer Zone, modified Ergun pressure drop, undersized vessel `ERROR` detection ($D_i < D_{\min}$), Type 3A vs. Type 4A $\text{COS}$ formation warning, product water specification sensitivity, all 16 `(grade, size, shape)` sieve combinations, and `mix_particle_sizes` layered-bed sizing (`2.5 × MTZ` `1/16"` bottom layer + height-weighted Ergun $\Delta P$).
 * **[tests/test_regeneration.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/tests/test_regeneration.py)**: Verifies the 4-term regeneration heat duty balance ($Q_w, Q_{si}, Q_{st}, Q_{hl}$, and $2.5\times$ Trachsel multiplier), `.msiv` project file round-trip serialization with custom components, and HTML datasheet rendering.
 * **[tests/test_ui_headless.py](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/tests/test_ui_headless.py)**: Runs offscreen PySide6 integration checks verifying `MainWindow` startup, Light/Dark theme toggling, Metric $\leftrightarrow$ US Field physical invariance, `CalculationDetailsDialog`, `UserGuideDialog`, and PDF export.
+
+### 8.5 Packaging, Executables & CI/CD Release Pipeline
+* **Local Windows Build ([packaging/build_windows.ps1](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/packaging/build_windows.ps1))**:
+  Generates the application icon (`packaging/generate_icon.py`), builds the PyInstaller onedir bundle (`packaging/molsiv_designer.spec`), builds the standalone portable `.exe` (`packaging/molsiv_designer_portable.spec`), and compiles the Inno Setup 6 installer (`packaging/molsiv_designer.iss`) into `dist/installer/`:
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1
+  ```
+* **GitHub Actions CI/CD ([.github/workflows/build-release.yml](file:///c:/Users/micos/OneDrive/Documents/Projects/MolSivDesigner/.github/workflows/build-release.yml))**:
+  Triggered on `v*` tag pushes or manual `workflow_dispatch`. Runs `pytest -q` on both `windows-latest` and `macos-15` (arm64), builds Windows (Setup `.exe` + Portable `.exe`) and macOS (ad-hoc signed `.app`, `.dmg`, and `-Portable.zip`) artifacts, smoke-tests every binary with `QT_QPA_PLATFORM=offscreen ... --smoke-test`, computes `SHA256SUMS.txt`, and publishes a GitHub Release.

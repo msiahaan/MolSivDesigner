@@ -97,6 +97,12 @@ class SizingResult:
     ld_ratio: float                # Active bed L_bed / D_i ratio (-)
     tt_ld_ratio: float             # Vessel L_T-T / D_i ratio (-)
 
+    # Particle-size layer split (for single-size or 1/8" + 1/16" mixed-size beds)
+    layer_1_8_mass_kg: float = 0.0
+    layer_1_8_height_m: float = 0.0
+    layer_1_16_mass_kg: float = 0.0
+    layer_1_16_height_m: float = 0.0
+
 
 @dataclass
 class HydraulicsResult:

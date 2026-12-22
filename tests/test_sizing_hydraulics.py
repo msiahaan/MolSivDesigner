@@ -107,5 +107,7 @@ def test_mixed_particle_sizes_layered_bed() -> None:
 
     assert r_mix.sizing.mtz_height_m < r_1_8.sizing.mtz_height_m
     assert abs(r_mix.sizing.mtz_height_m - r_1_16.sizing.mtz_height_m) < 1e-6
+    assert abs(r_mix.sizing.layer_1_16_mass_kg - 2.5 * r_mix.sizing.sieve_mass_mtz_kg) < 1e-6
+    assert abs((r_mix.sizing.layer_1_8_mass_kg + r_mix.sizing.layer_1_16_mass_kg) - r_mix.sizing.total_sieve_per_bed_kg) < 1e-6
     assert r_1_8.hydraulics.dp_per_m_kpa < r_mix.hydraulics.dp_per_m_kpa < r_1_16.hydraulics.dp_per_m_kpa
     assert r_mix.hydraulics.total_bed_dp_bar < r_1_16.hydraulics.total_bed_dp_bar

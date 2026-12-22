@@ -234,13 +234,24 @@ class CalculationDetailsDialog(QDialog):
                 f"L_bed = {sz.total_bed_height_m * M_TO_FT:.2f} ft  |  {sz.total_sieve_per_bed_kg * KG_TO_LB:,.0f} lb",
                 f"Active Bed L/D = {sz.ld_ratio:.2f}  |  All {project.total_beds} Beds = {sz.total_sieve_all_beds_kg:,.0f} kg",
             ),
+        ]
+        if project.mix_particle_sizes:
+            sizing_rows.append(
+                (
+                    "Mixed-Bed Particle Split (1/8\" Top / 1/16\" Bottom)",
+                    f"1/8\": {sz.layer_1_8_mass_kg:,.0f} kg ({sz.layer_1_8_height_m:.2f} m)  |  1/16\": {sz.layer_1_16_mass_kg:,.0f} kg ({sz.layer_1_16_height_m:.2f} m)",
+                    f"1/8\": {sz.layer_1_8_mass_kg * KG_TO_LB:,.0f} lb ({sz.layer_1_8_height_m * M_TO_FT:.2f} ft)  |  1/16\": {sz.layer_1_16_mass_kg * KG_TO_LB:,.0f} lb ({sz.layer_1_16_height_m * M_TO_FT:.2f} ft)",
+                    "1/16\" layer = min 2.5 × MTZ mass; 1/8\" layer = total bed mass - 1/16\" mass",
+                )
+            )
+        sizing_rows.append(
             (
                 "Estimated Vessel Tangent-to-Tangent Height (L_T-T)",
                 f"{sz.tangent_to_tangent_m:.2f} m",
                 f"{sz.tangent_to_tangent_m * M_TO_FT:.2f} ft",
                 f"L_bed + {sz.support_balls_height_m:.2f} m support balls + {sz.freeboard_height_m:.2f} m freeboard (T-T L/D = {sz.tt_ld_ratio:.2f})",
-            ),
-        ]
+            )
+        )
         self._populate_table(self.sizing_table, sizing_rows)
 
         hyd_rows = [

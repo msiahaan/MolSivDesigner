@@ -120,10 +120,30 @@ def evaluate_sizing(project: ProjectData, thermo: ThermoResult) -> SizingResult:
     mtz_height_m = z_ref_m * (v_ratio ** 0.30) * mtz_spec_factor * f_mtz_coads
     sieve_mass_mtz_kg = mtz_height_m * bed_area_m2 * rho_bulk_mtz
 
-    # 6. Total Active Bed Height, Sieve Mass, and Estimated Tangent-to-Tangent Height
-    total_bed_height_m = ez_height_m + mtz_height_m
+    # 6. Particle-Size Layer Split, Total Active Bed Height, Sieve Mass & T-T Height
     total_sieve_per_bed_kg = sieve_mass_ez_kg + sieve_mass_mtz_kg
     total_sieve_all_beds_kg = total_sieve_per_bed_kg * n_total
+
+    if project.mix_particle_sizes:
+        # Industry practice: 1/16" bottom layer is minimum 2.5 x MTZ; 1/8" top layer takes the remainder
+        layer_1_16_mass_kg = min(total_sieve_per_bed_kg, 2.5 * sieve_mass_mtz_kg)
+        layer_1_8_mass_kg = max(0.0, total_sieve_per_bed_kg - layer_1_16_mass_kg)
+        layer_1_8_height_m = layer_1_8_mass_kg / (rho_bulk_ez * bed_area_m2)
+        layer_1_16_height_m = layer_1_16_mass_kg / (rho_bulk_mtz * bed_area_m2)
+        total_bed_height_m = layer_1_8_height_m + layer_1_16_height_m
+    else:
+        total_bed_height_m = ez_height_m + mtz_height_m
+        if str(ez_sieve["nominal_size"]) == '1/16"':
+            layer_1_8_mass_kg = 0.0
+            layer_1_8_height_m = 0.0
+            layer_1_16_mass_kg = total_sieve_per_bed_kg
+            layer_1_16_height_m = total_bed_height_m
+        else:
+            layer_1_8_mass_kg = total_sieve_per_bed_kg
+            layer_1_8_height_m = total_bed_height_m
+            layer_1_16_mass_kg = 0.0
+            layer_1_16_height_m = 0.0
+
     bed_volume_per_bed_m3 = total_bed_height_m * bed_area_m2
 
     # Top (150 mm) + bottom (150 mm) ceramic inert support ball layers = 0.30 m
@@ -163,4 +183,8 @@ def evaluate_sizing(project: ProjectData, thermo: ThermoResult) -> SizingResult:
         tangent_to_tangent_m=tangent_to_tangent_m,
         ld_ratio=ld_ratio,
         tt_ld_ratio=tt_ld_ratio,
+        layer_1_8_mass_kg=layer_1_8_mass_kg,
+        layer_1_8_height_m=layer_1_8_height_m,
+        layer_1_16_mass_kg=layer_1_16_mass_kg,
+        layer_1_16_height_m=layer_1_16_height_m,
     )

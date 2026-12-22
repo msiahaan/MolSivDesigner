@@ -55,8 +55,12 @@ def evaluate_hydraulics(
     ez_sieve, mtz_sieve = get_layered_sieves(project.sieve_id, project.mix_particle_sizes)
     n_online = max(1, int(project.online_beds))
     l_bed = max(1e-6, sizing.total_bed_height_m)
-    f_ez = sizing.ez_height_m / l_bed
-    f_mtz = sizing.mtz_height_m / l_bed
+    if project.mix_particle_sizes:
+        f_ez = sizing.layer_1_8_height_m / l_bed
+        f_mtz = sizing.layer_1_16_height_m / l_bed
+    else:
+        f_ez = sizing.ez_height_m / l_bed
+        f_mtz = sizing.mtz_height_m / l_bed
     ergun_b = f_ez * float(ez_sieve["ergun_b"]) + f_mtz * float(mtz_sieve["ergun_b"])
     ergun_c = f_ez * float(ez_sieve["ergun_c"]) + f_mtz * float(mtz_sieve["ergun_c"])
 
